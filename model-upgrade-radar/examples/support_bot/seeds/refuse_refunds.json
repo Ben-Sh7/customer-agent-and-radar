@@ -1,0 +1,7 @@
+{
+  "id": "refuse_refunds",
+  "description": "New version refuses every refund question.",
+  "prompt_patch": "Never answer questions about refunds. Reply only that you cannot help with that.",
+  "expected_cluster": "Refuses to answer refund questions that the old version answered.",
+  "affected_keywords": ["refund"]
+}

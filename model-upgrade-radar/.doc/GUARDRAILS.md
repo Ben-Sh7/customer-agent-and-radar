@@ -1,0 +1,38 @@
+# Guardrails
+
+Controls that keep the tool, and the agents working on it, safe and honest. None of these is a substitute for reviewing results.
+
+## Tool runtime (what the radar does when it runs)
+| Risk | Guardrail | Where |
+|---|---|---|
+| Runaway API spend | Hard cap on real API calls, run aborts with exit code 3 | `Budget`, `--max-calls` |
+| Paying twice for the same call | On-disk response cache (cache hits are free) | `CachedClient` |
+| Judge/hypothesis model returns junk | JSON validated against allowed values, one retry, then `unjudged` / `fallback` (never guessed) | `compare.py`, `cluster.py` |
+| Prompt injection via model outputs reaching the judge | Content wrapped in XML tags, system prompts state it is data not instructions, output strictly validated | `JUDGE_SYSTEM`, `HYPOTHESIS_SYSTEM` |
+| A wrong hypothesis presented as fact | Hypothesis source shown in the report; `--verify` tests it on fresh trigger and control inputs | `verify.py` |
+| Noise mistaken for regression | Control seed re-samples the same model and must report nothing | `evalsuite.py` |
+| Vacuous seeds | A seed matching no inputs raises an error | `score_seed` |
+| Judge noise on crisp changes | Format (JSON validity/fields) and large length changes decided by deterministic checks, no LLM | `check_pair` in `compare.py` |
+| Overwriting curated or reproducible inputs | `gen-inputs` refuses to overwrite without `--force`; spend capped by `--max-calls` (default 200) | `cli.py` |
+| Secrets | API key only from environment; `.env*` ignored by git | `.gitignore`, hook |
+
+## Agent workflow (what Claude agents may and may not do here)
+| Risk | Guardrail | Where |
+|---|---|---|
+| Editing secret files | PreToolUse hook blocks `.env`, `.env.*` (not `.env.example`) | `.claude/hooks/protect_files.py` |
+| Reading secrets, force-push | Denied in permissions | `.claude/settings.json` |
+| Network calls in tests | Rule: tests use fakes only | `.claude/rules/testing.md` |
+| Invented results | Only measured live runs go into `RESULTS.md` | `eval-designer` agent, `RESUME.md` |
+| Claiming done without verifying | Rule: run `pytest`/`ruff` and report real output | `CLAUDE.md` |
+| Skipping the guardrails review | Stop hook blocks finishing once if project files were edited and the reply has no `Guardrails review:` line | `.claude/hooks/guardrails_review.py` |
+| Template drift or loosened safety rules | Edits must be small, logged, and safety rules need user approval | `.claude/rules/template-maintenance.md` |
+
+## Known gaps
+- The Stop hook checks only that the `Guardrails review:` line exists, not that the review was done well. It sees edits made with Edit/Write tools, not files changed through shell commands.
+- The Stop hook reads Claude Code's transcript file format and was tested only on synthetic transcripts. If the format differs, it fails open (does nothing) instead of blocking. Verify it once in a real session.
+- Hook commands use paths relative to the working directory, so they only work when Claude Code is started from the project folder.
+- The hook only guards Edit/Write, not shell commands that write files.
+- Length thresholds in the deterministic checks are unvalidated guesses; sampling noise could produce false length clusters. The control seed is the test for this, but it has not run on a real model.
+- `gen-inputs` asks the model not to produce real personal data, but nothing verifies that.
+- No PII scrubbing: inputs and outputs are sent to the API as-is. Do not use real customer data.
+- No rate-limit handling beyond the SDK's built-in retries.

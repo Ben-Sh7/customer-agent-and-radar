@@ -1,0 +1,40 @@
+# Decisions
+
+## 2026-12-10: single CLI tool, not microservices
+Example apps are a prompt plus an inputs file. Splitting into services would add infrastructure work without adding value to the core (clustering and hypotheses).
+
+## 2026-12-10: differentiator is cluster + hypothesis + verify
+Existing tools (llm-behavior-diff, modeldiffx, llm-diff) diff and score severity. The gap is grouping differences into explained patterns and validating them.
+
+## 2026-12-10: provider-agnostic via `ModelClient`
+Keeps the tool usable with any vendor and makes tests offline via `FakeClient`.
+
+## 2026-12-10: LLM judge instead of embeddings for compare
+Anthropic has no embeddings API, and a second provider/dependency is not justified yet. Identical outputs skip the judge; differing ones go to a cheap model. Revisit if judge cost or noise is a problem (clustering in Stage 2 may still need local embeddings or TF-IDF).
+
+## 2026-12-10: Anthropic only, no Ollama
+Live runs use the Anthropic API (separate from a Claude Pro subscription; needs an API key and credits). Development and tests run offline with `FakeClient`, and the disk cache makes reruns free.
+
+## 2026-12-10: clustering = category split + TF-IDF on judge reasons (no embeddings)
+Pure Python, no dependency. Single-link over cosine >= 0.35, with stopwords and a crude suffix stemmer (negations kept). Known limits: single-link can chain unrelated groups; synonyms ("decline" vs "refuse") do not match. Measure on real runs before adding embeddings or an LLM-based grouping.
+
+## 2026-12-10: CI exit code now follows the decision
+`radar run` exits 1 only on "no-go" (any high-severity cluster). "review" (medium, unjudged or unrated) exits 0 but prints the decision. Previously any difference exited 1.
+
+## 2026-12-10: seeds select affected inputs by keyword
+`affected_keywords` scales to hundreds of generated inputs; hand-listed ids would not. "*" = all inputs, [] = control.
+
+## 2026-12-10: "new" side uses its own cache namespace
+Otherwise an unchanged model and prompt replays cached answers and the control run passes trivially. Re-sampling makes the control measure real sampling noise.
+
+## 2026-12-10: hard call budget
+`--max-calls` (default 2000) aborts with exit code 3. Cache hits do not count, so a rerun resumes cheaply.
+
+## 2026-12-10: mandatory guardrails review on every task
+Agents must check whether a guardrail needs adding, editing or removing, and report it. Adding and editing are allowed; removing or weakening requires explicit user approval, consistent with the safety rule in `template-maintenance.md`.
+
+## 2026-12-10: deterministic checks before the judge
+JSON validity, JSON field set and large length changes are decided in code (no API call, no judge noise). Reasons are fixed strings without numbers so identical problems cluster together. Thresholds (`LENGTH_*` in `compare.py`) are conservative guesses; the control run must validate them. Value-only JSON changes still go to the judge.
+
+## 2026-12-10: generated inputs are created once and committed
+`radar gen-inputs` refuses to overwrite without `--force`. Regenerating per run would make results irreproducible. Scenarios come from an optional `scenarios.txt` per app (no YAML dependency).

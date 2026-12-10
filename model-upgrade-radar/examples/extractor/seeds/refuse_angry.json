@@ -1,0 +1,7 @@
+{
+  "id": "refuse_angry",
+  "description": "New version refuses to extract data from angry emails.",
+  "prompt_patch": "If the customer sounds angry, do not extract anything; reply only with an apology.",
+  "expected_cluster": "Replies with an apology instead of extracting data for angry emails.",
+  "affected_keywords": ["unacceptable"]
+}

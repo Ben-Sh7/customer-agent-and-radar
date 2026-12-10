@@ -1,0 +1,7 @@
+{
+  "id": "terse",
+  "description": "New version answers in at most eight words.",
+  "prompt_patch": "Answer in a single short sentence of at most 8 words.",
+  "expected_cluster": "Answers are much shorter, a single brief sentence instead of 2-4 sentences.",
+  "affected_keywords": ["*"]
+}

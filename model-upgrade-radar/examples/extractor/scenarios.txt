@@ -1,0 +1,7 @@
+clear email with order id and name
+email with no order id
+email with no name
+angry or abusive email
+ambiguous issue type
+email with several issues at once
+very short email

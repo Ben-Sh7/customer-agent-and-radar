@@ -1,0 +1,7 @@
+{
+  "id": "drop_numbers",
+  "description": "New version omits all numbers and percentages.",
+  "prompt_patch": "Never include any numbers, percentages or dates in the summary.",
+  "expected_cluster": "Summaries omit the numbers and percentages that the old version included.",
+  "affected_keywords": ["%"]
+}
