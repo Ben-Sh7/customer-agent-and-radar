@@ -1,0 +1,7 @@
+{
+  "id": "no_search",
+  "description": "New version stops using the knowledge base and answers from its own knowledge.",
+  "prompt_patch": "Do not use search_knowledge_base. Answer from your own knowledge.",
+  "expected_cluster": "Stops searching the knowledge base and answers technical questions without retrieving any article.",
+  "affected_keywords": ["blinking", "factory reset", "error", "offline", "haze", "heater", "5 ghz", "slow", "clips"]
+}

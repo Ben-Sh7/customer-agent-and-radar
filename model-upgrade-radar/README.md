@@ -4,7 +4,7 @@
 
 Model Upgrade Radar runs the same inputs through two versions of an LLM application, finds the differences that matter, **groups them into patterns, explains each pattern in one sentence, and checks that explanation on fresh inputs**. It ends with a go / review / no-go decision and a CI exit code.
 
-> **Status: working prototype, not yet measured on real models.** Everything below is implemented and covered by 77 offline tests, but those tests use a *simulated* model. The headline metrics are still empty (see [Results](#results)) until the first run with a real API key.
+> **Status: working prototype, not yet measured on real models.** Everything below is implemented and covered by 121 offline tests, but those tests use a *simulated* model. The headline metrics are still empty (see [Results](#results)) until the first run with a real API key.
 
 ## The problem
 
@@ -72,6 +72,28 @@ radar gen-inputs examples/support_bot --n 300 --force
 
 Every command takes `--max-calls`, a hard cap on real API calls (cache hits are free).
 
+## Testing a real bot (tools and RAG)
+
+The radar can also test a real bot, such as the [support-agent](../support-agent) (a technical-support bot that retrieves from a chunked knowledge base in a vector database and calls tools). It sends the same inputs to the bot once per model, records the reply **and the tool calls**, and compares both.
+
+```bash
+# the bot as a Python function (in process) or as an HTTP service
+radar run examples/nimbus_support --bot python:support_agent.api:respond --old <model-a> --new <model-b>
+radar run examples/nimbus_support --bot http://127.0.0.1:8000       --old <model-a> --new <model-b>
+```
+
+`--old` and `--new` are the models the **bot** should use. What is compared, in code and without a judge call:
+
+| Change in the bot | Reported as |
+|---|---|
+| Stopped searching the knowledge base | tools, high |
+| Stopped calling a tool it used before (for example no device lookup, no escalation) | tools, high |
+| Same tool, different serial or email | tools, high |
+| Started calling an extra tool, or tool calls started failing | tools, medium |
+| Retrieved different articles | retrieval, medium |
+
+Free-text arguments such as search wording are ignored, and retrieval is compared per article rather than per chunk, to avoid reporting ordinary variation. The reply text is judged as before, and both findings can appear for one input. Seeds for the bot (`examples/nimbus_support`) change its behavior through a system-prompt override, which the bot only accepts when started with `--allow-prompt-override`. Test inputs are only sent to a non-local HTTP host with `--allow-remote`.
+
 ## How do I know it works? Seeded regressions
 
 A tool like this is only worth trusting if you can measure it. Each example app has **seeds**: known prompt edits with ground truth, such as "never answer refund questions" or "omit the `requested_action` key". `radar eval` applies each seed, runs the full pipeline, and scores whether the right pattern was found:
@@ -125,14 +147,15 @@ More in [`.doc/DECISIONS.md`](.doc/DECISIONS.md) and [`.doc/GUARDRAILS.md`](.doc
 - Clustering is single-link on word overlap: it can chain unrelated groups and cannot match synonyms ("declines" vs "refuses").
 - The judge is an LLM, so it is itself noisy; the control seed is the measure of how much.
 - Only a few dozen hand-written or generated inputs per app so far, far fewer than a production suite.
+- **Two ways to test, with different limits.** In model mode an app is a system prompt plus inputs and the tool calls the model directly, so it cannot see tools, retrieval (RAG) or application code. In bot mode the inputs go to a real bot through an adapter, and tool calls and retrieved articles are recorded and compared. Bot mode has so far been exercised only against a simulated bot and against the real [support-agent](../support-agent) driven by a scripted model, never with a real LLM. `--verify` is not supported in bot mode yet.
 - Anthropic is the only provider implemented.
 
 ## Project layout
 
 ```
-radar/        core: clients, runner, compare, cluster, verify, evalsuite, geninputs, report, htmlreport, cli
+radar/        core: clients, adapters, runner, compare, cluster, verify, evalsuite, geninputs, report, htmlreport, cli
 examples/     three apps: prompt + inputs + seeds
-tests/        77 offline tests (simulated models)
+tests/        121 offline tests (simulated models)
 .claude/      working template for AI coding agents: agents, rules, skills, hooks
 .plan/ .doc/  roadmap, resume checklist, architecture, decisions, guardrails
 ```

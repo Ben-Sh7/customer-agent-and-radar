@@ -14,6 +14,7 @@ inputs.jsonl + prompt(s) ──► runner ──► results_old.jsonl / results_
 
 ## Modules (`radar/`)
 - `clients.py`: `ModelClient` protocol, `FakeClient`, `AnthropicClient`, `CachedClient` (disk cache).
+- `adapters.py`: bot adapters (`PythonAdapter`, `HttpAdapter`), response validation, bot cache and budget. Used by `radar run|eval --bot`.
 - `appio.py`: load example apps, read/write result JSONL.
 - `pipeline.py`: run old/new, compare, return a `Comparison`.
 - `runner.py`: executes inputs concurrently with retries; writes JSONL.

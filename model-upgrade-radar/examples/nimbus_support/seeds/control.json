@@ -1,0 +1,7 @@
+{
+  "id": "control",
+  "description": "Control: no change to the prompt. The radar must report nothing.",
+  "prompt_patch": "",
+  "expected_cluster": "",
+  "affected_keywords": []
+}

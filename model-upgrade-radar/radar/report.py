@@ -11,7 +11,7 @@ from radar.verify import Verification
 
 
 def summarize(differences: list[Difference], total: int) -> str:
-    return f"{len(differences)} of {total} inputs changed."
+    return f"{len({d.input_id for d in differences})} of {total} inputs changed."
 
 
 def decide(clusters: Sequence[Cluster]) -> str:
@@ -79,6 +79,11 @@ def render_markdown(
             f"- old: {_clip(d.old)}",
             f"- new: {_clip(d.new)}",
         ]
+        if d.old_tools or d.new_tools:
+            lines += [
+                f"- old tools: {d.old_tools or '(none)'}",
+                f"- new tools: {d.new_tools or '(none)'}",
+            ]
         if d.reason:
             source = f" ({d.source})" if d.source else ""
             lines.append(f"- reason: {d.reason}{source}")

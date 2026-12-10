@@ -41,3 +41,16 @@ Mark a stage done only when its exit criteria are verified.
 - [x] README (honest: results table is empty until a real run)
 - [ ] Fill the README results table from `.doc/RESULTS.md` after the first real `radar eval --record`
 - [ ] Replace the simulated example report with a real one
+
+## Stage 5: test a real tool-using bot (built, offline; live run pending)
+Target: `../support-agent` (project 1 of 2): a technical-support bot with RAG (chunked knowledge base in a Chroma vector database) and tools. Contract: `../support-agent/.doc/RADAR_CONTRACT.md`.
+- [x] `radar/adapters.py`: `PythonAdapter("module:function")` and `HttpAdapter(url)`, strict validation of the bot's response, remote hosts refused without `--allow-remote`, disk cache, call budget
+- [x] Results store tool calls; `radar run|eval --bot ... --old <model> --new <model>`
+- [x] Deterministic tool-call and retrieval checks (new categories `tools` and `retrieval`)
+- [x] Reports (Markdown and HTML) show old and new tool summaries
+- [x] `examples/nimbus_support`: 17 hand-written inputs; seeds `no_search`, `skip_lookup`, `never_escalate` and a control
+- [x] Integration checked once: the real bot (real index, real MiniLM embeddings, scripted LLM) through both adapters
+- [ ] **Run with a real LLM** (needs an API key for the bot and for the radar's judge): measure detection, tune the heuristics, record in `.doc/RESULTS.md`
+- [ ] `--verify` in bot mode
+- [ ] More inputs for `nimbus_support` (`radar gen-inputs`, then commit)
+- [ ] Automatic check that `prompt.txt` still equals the bot's default prompt

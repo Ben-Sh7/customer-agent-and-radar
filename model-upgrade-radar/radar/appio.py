@@ -6,6 +6,7 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
+from radar.adapters import ToolCallRecord
 from radar.runner import Result
 
 
@@ -44,14 +45,32 @@ def load_app(path: Path, require_inputs: bool = True) -> App:
 
 
 def save_results(path: Path, results: list[Result]) -> None:
-    rows = [
-        json.dumps({"id": r.input_id, "input": r.input, "output": r.output}, ensure_ascii=False)
-        for r in results
-    ]
+    rows = []
+    for r in results:
+        row: dict = {"id": r.input_id, "input": r.input, "output": r.output}
+        if r.tool_calls:
+            row["tool_calls"] = [
+                {
+                    "name": c.name,
+                    "arguments": c.arguments,
+                    "result": c.result,
+                    "is_error": c.is_error,
+                }
+                for c in r.tool_calls
+            ]
+        rows.append(json.dumps(row, ensure_ascii=False))
     Path(path).write_text("\n".join(rows) + "\n", encoding="utf-8")
 
 
 def load_results(path: Path) -> list[Result]:
     lines = Path(path).read_text(encoding="utf-8").splitlines()
     rows = [json.loads(line) for line in lines if line.strip()]
-    return [Result(row["id"], row["input"], row["output"]) for row in rows]
+    return [
+        Result(
+            row["id"],
+            row["input"],
+            row["output"],
+            tuple(ToolCallRecord(**c) for c in row.get("tool_calls", [])),
+        )
+        for row in rows
+    ]

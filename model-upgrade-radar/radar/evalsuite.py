@@ -8,7 +8,7 @@ control: the radar must report nothing. Only measured runs may be recorded as re
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -16,7 +16,7 @@ from pathlib import Path
 from radar.appio import App
 from radar.clients import ModelClient
 from radar.cluster import Cluster
-from radar.pipeline import compare_versions
+from radar.pipeline import Comparison, compare_versions
 
 MATCH_SYSTEM = (
     "Decide whether the HYPOTHESIS describes the same behavior change as the GROUND TRUTH. "
@@ -153,17 +153,23 @@ def score_seed(
 def run_seed_suite(
     app: App,
     seeds: list[Seed],
-    old_client: ModelClient,
-    new_client: ModelClient,
+    old_client: ModelClient | None,
+    new_client: ModelClient | None,
     judge_client: ModelClient,
     workers: int = 8,
+    compare: Callable[[str], Comparison] | None = None,
 ) -> SuiteResult:
+    """Run every seed. ``compare(new_prompt)`` replaces the default model-vs-model comparison;
+    the CLI uses it to run the seeds through a real bot."""
     results = []
     for seed in seeds:
         new_prompt = f"{app.prompt}\n{seed.prompt_patch}".strip()
-        comparison = compare_versions(
-            app, old_client, new_client, judge_client, new_prompt=new_prompt, workers=workers
-        )
+        if compare is not None:
+            comparison = compare(new_prompt)
+        else:
+            comparison = compare_versions(
+                app, old_client, new_client, judge_client, new_prompt=new_prompt, workers=workers
+            )
         results.append(score_seed(seed, app.inputs, comparison.clusters, judge_client))
     return SuiteResult(tuple(results))
 

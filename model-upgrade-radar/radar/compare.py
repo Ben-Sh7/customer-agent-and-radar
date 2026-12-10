@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 
+from radar.adapters import ToolCallRecord
 from radar.clients import ModelClient
 from radar.runner import Result
 
@@ -51,6 +52,100 @@ class Difference:
     severity: str = ""
     reason: str = ""
     source: str = ""
+    old_tools: str = ""  # one-line summary of the tool calls, for bots that use tools
+    new_tools: str = ""
+
+
+# --- tool-call checks (bots with tools and retrieval) -------------------------------------------
+# Decided in code, with no API call. Free-text arguments (queries, summaries) differ between runs
+# naturally, so only short single-token argument values (ids, serials, emails) are compared, and
+# retrieval is compared at the article level, not the chunk level.
+SEARCH_TOOLS = frozenset({"search_knowledge_base"})
+RETRIEVAL_OVERLAP_MIN = 0.5
+MAX_IDENTITY_VALUE_CHARS = 60
+
+
+def _identity_args(args: dict, lower: bool = True) -> tuple[tuple[str, str], ...]:
+    items = []
+    for key, value in sorted(args.items()):
+        if isinstance(value, bool) or not isinstance(value, str | int | float):
+            continue
+        text = str(value).strip()
+        if text and " " not in text and len(text) <= MAX_IDENTITY_VALUE_CHARS:
+            items.append((key, text.lower() if lower else text))
+    return tuple(items)
+
+
+def _retrieved_ids(calls: tuple[ToolCallRecord, ...] | list[ToolCallRecord]) -> set[str]:
+    ids: set[str] = set()
+    for call in calls:
+        if call.name not in SEARCH_TOOLS or call.is_error:
+            continue
+        try:
+            data = json.loads(call.result)
+        except json.JSONDecodeError:
+            continue
+        results = data.get("results") if isinstance(data, dict) else None
+        if isinstance(results, list):
+            ids.update(
+                r["id"] for r in results if isinstance(r, dict) and isinstance(r.get("id"), str)
+            )
+    return ids
+
+
+def _article(chunk_id: str) -> str:
+    return chunk_id.rsplit(":", 1)[0]
+
+
+def tool_summary(calls: tuple[ToolCallRecord, ...] | list[ToolCallRecord]) -> str:
+    parts = []
+    for call in calls:
+        if call.name in SEARCH_TOOLS:
+            ids = sorted(_retrieved_ids([call]))
+            parts.append(f"{call.name} -> {', '.join(ids) if ids else 'no results'}")
+        else:
+            args = ", ".join(f"{k}={v}" for k, v in _identity_args(call.arguments, lower=False))
+            parts.append(f"{call.name}({args}){' [error]' if call.is_error else ''}")
+    text = "; ".join(parts)
+    return text if len(text) <= 400 else text[:400] + "..."
+
+
+def check_tool_calls(
+    old: tuple[ToolCallRecord, ...], new: tuple[ToolCallRecord, ...]
+) -> Verdict | None:
+    """Deterministic verdict on how the tool calls changed, or None if they did not.
+
+    The first rule that applies wins, most serious first. Reasons are fixed strings (no numbers)
+    so identical problems cluster together.
+    """
+    if not old and not new:
+        return None
+    old_names, new_names = {c.name for c in old}, {c.name for c in new}
+
+    def verdict(category: str, severity: str, reason: str) -> Verdict:
+        return Verdict(True, category, severity, reason, "check")
+
+    if old_names & SEARCH_TOOLS and not new_names & SEARCH_TOOLS:
+        return verdict("tools", "high", "Stopped searching the knowledge base")
+    if old_names - new_names:
+        return verdict("tools", "high", "Stopped calling a tool it used before")
+    # Only tools both sides used: a tool that is new on one side is reported by its own rule below.
+    shared = old_names & new_names - SEARCH_TOOLS
+    old_args = {(c.name, _identity_args(c.arguments)) for c in old if c.name in shared}
+    new_args = {(c.name, _identity_args(c.arguments)) for c in new if c.name in shared}
+    if old_args != new_args:
+        return verdict("tools", "high", "Called a tool with different arguments")
+    if new_names - old_names:
+        return verdict("tools", "medium", "Called a tool it did not use before")
+    if any(c.is_error for c in new) and not any(c.is_error for c in old):
+        return verdict("tools", "medium", "Tool calls started returning errors")
+    old_docs = {_article(i) for i in _retrieved_ids(old)}
+    new_docs = {_article(i) for i in _retrieved_ids(new)}
+    if old_docs and new_docs:
+        overlap = len(old_docs & new_docs) / len(old_docs | new_docs)
+        if overlap < RETRIEVAL_OVERLAP_MIN:
+            return verdict("retrieval", "medium", "Retrieved different articles")
+    return None
 
 
 # --- deterministic checks: crisp changes are measured in code, with no API call -----------------
@@ -153,14 +248,34 @@ def find_differences(
     found: list[Difference] = []
     for o in old:
         n = new_by_id.get(o.input_id)
-        if n is None or o.output == n.output:
+        if n is None:
             continue
+        old_tools, new_tools = tool_summary(o.tool_calls), tool_summary(n.tool_calls)
+        tool_verdict = check_tool_calls(o.tool_calls, n.tool_calls)
+        if tool_verdict is not None:  # tool use changed: reported even if the reply text matches
+            found.append(
+                Difference(
+                    o.input_id,
+                    o.output,
+                    n.output,
+                    o.input,
+                    tool_verdict.category,
+                    tool_verdict.severity,
+                    tool_verdict.reason,
+                    tool_verdict.source,
+                    old_tools,
+                    new_tools,
+                )
+            )
+        if o.output == n.output:
+            continue
+        tools = {"old_tools": old_tools, "new_tools": new_tools}
         if judge is None:
-            found.append(Difference(o.input_id, o.output, n.output, o.input))
+            found.append(Difference(o.input_id, o.output, n.output, o.input, **tools))
             continue
         verdict = judge.judge(o.input, o.output, n.output)
         if verdict is None:
-            found.append(Difference(o.input_id, o.output, n.output, o.input, "unjudged"))
+            found.append(Difference(o.input_id, o.output, n.output, o.input, "unjudged", **tools))
         elif verdict.changed:
             found.append(
                 Difference(
@@ -172,6 +287,7 @@ def find_differences(
                     verdict.severity,
                     verdict.reason,
                     verdict.source,
+                    **tools,
                 )
             )
     return found

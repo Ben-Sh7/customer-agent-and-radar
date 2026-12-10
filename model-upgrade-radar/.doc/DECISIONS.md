@@ -41,3 +41,12 @@ JSON validity, JSON field set and large length changes are decided in code (no A
 
 ## 2026-12-10: UI = static HTML report, not a web app
 `radar run` also writes `report.html`: one self-contained file, no server, no JavaScript, opened from disk. Expand/collapse uses `<details>`. A dashboard with a backend (Stage 4) stays optional; a static file keeps the "single local tool" decision and lets anyone open results without installing anything.
+
+## 2026-12-10: test a real bot through adapters (Python function and HTTP)
+Model mode cannot see tools or retrieval. Bot mode sends inputs to the real bot with a per-request model and compares reply, tool calls and retrieved articles. Both a Python function and an HTTP endpoint are supported because the two projects are separate repositories; the response structure is the contract (`../support-agent/.doc/RADAR_CONTRACT.md`).
+
+## 2026-12-10: tool-call checks are deterministic and fixed-reason
+Tool use is structured data, so it is compared in code (no judge, no cost, no noise). Reasons are fixed strings so identical problems cluster together. Search wording is ignored and retrieval is per article, because the same model legitimately varies there between runs.
+
+## 2026-12-10: prompt override only when it differs from the baseline
+The new side sends a system prompt only if it differs from the app's `prompt.txt` (a snapshot of the bot's default), so a control run sends none and works against a bot that has the override disabled.

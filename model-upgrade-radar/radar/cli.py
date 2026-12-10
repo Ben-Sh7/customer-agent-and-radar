@@ -8,12 +8,13 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from radar.appio import load_app, save_results
+from radar.adapters import BotError, make_adapter
+from radar.appio import App, load_app, save_results
 from radar.clients import Budget, BudgetExceeded, make_client
 from radar.evalsuite import affected_ids, load_seeds, render_suite_markdown, run_seed_suite
 from radar.geninputs import generate_inputs
 from radar.htmlreport import render_html
-from radar.pipeline import compare_versions
+from radar.pipeline import Comparison, compare_bot, compare_versions
 from radar.report import decide, render_markdown, summarize
 
 DEFAULT_JUDGE = "claude-haiku-5-5"
@@ -24,6 +25,16 @@ def _common(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("app", type=Path, help="path to an example app folder")
     parser.add_argument("--old", required=True, help="model name for the old version")
     parser.add_argument("--new", required=True, help="model name for the new version")
+    parser.add_argument(
+        "--bot",
+        help="test a real bot instead of calling the model directly: 'python:module:function' "
+        "or an http(s) URL (--old/--new are then the models the BOT should use)",
+    )
+    parser.add_argument(
+        "--allow-remote",
+        action="store_true",
+        help="allow --bot to be a non-local HTTP host (test inputs leave this machine)",
+    )
     parser.add_argument("--judge", default=DEFAULT_JUDGE, help="model that judges and explains")
     parser.add_argument("--cache-dir", type=Path, default=Path(".radar_cache"))
     parser.add_argument("--workers", type=int, default=8)
@@ -66,27 +77,41 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _clients(args: argparse.Namespace):
+def _comparer(args: argparse.Namespace, app: App):
+    """Return (judge client, compare(new_prompt, verify) -> Comparison) for model or bot mode."""
     budget = Budget(args.max_calls)
+    judge = make_client(args.judge, args.cache_dir, budget)
+    if args.bot:
+        old_bot = make_adapter(args.bot, args.cache_dir, budget, allow_remote=args.allow_remote)
+        new_bot = make_adapter(
+            args.bot, args.cache_dir, budget, namespace="new", allow_remote=args.allow_remote
+        )
+
+        def compare(new_prompt: str | None, verify: bool = False) -> Comparison:
+            if verify:
+                raise BotError("--verify is not supported together with --bot yet")
+            return compare_bot(
+                app, old_bot, new_bot, args.old, args.new, judge, new_prompt, args.workers
+            )
+
+        return judge, compare
+
     old = make_client(args.old, args.cache_dir, budget)
     new = make_client(args.new, args.cache_dir, budget, namespace="new")
-    judge = make_client(args.judge, args.cache_dir, budget)
-    return old, new, judge
+
+    def compare_models(new_prompt: str | None, verify: bool = False) -> Comparison:
+        return compare_versions(
+            app, old, new, judge, new_prompt=new_prompt, workers=args.workers, verify=verify
+        )
+
+    return judge, compare_models
 
 
 def cmd_run(args: argparse.Namespace) -> int:
     app = load_app(args.app)
     new_prompt = args.new_prompt.read_text(encoding="utf-8").strip() if args.new_prompt else None
-    old_client, new_client, judge_client = _clients(args)
-    comparison = compare_versions(
-        app,
-        old_client,
-        new_client,
-        judge_client,
-        new_prompt=new_prompt,
-        workers=args.workers,
-        verify=args.verify,
-    )
+    _, compare = _comparer(args, app)
+    comparison = compare(new_prompt, args.verify)
     out_dir = args.out / f"{app.name}-{datetime.now():%Y%m%d-%H%M%S}"
     out_dir.mkdir(parents=True)
     save_results(out_dir / "old.jsonl", comparison.old_results)
@@ -125,9 +150,14 @@ def cmd_eval(args: argparse.Namespace) -> int:
     if not seeds:
         print(f"No seeds found in {args.app / 'seeds'}", file=sys.stderr)
         return 2
-    old_client, new_client, judge_client = _clients(args)
-    suite = run_seed_suite(app, seeds, old_client, new_client, judge_client, args.workers)
-    text = render_suite_markdown(app.name, len(app.inputs), args.old, args.new, args.judge, suite)
+    judge_client, compare = _comparer(args, app)
+    suite = run_seed_suite(
+        app, seeds, None, None, judge_client, args.workers, compare=lambda prompt: compare(prompt)
+    )
+    suffix = f" via bot {args.bot}" if args.bot else ""
+    text = render_suite_markdown(
+        app.name, len(app.inputs), args.old + suffix, args.new + suffix, args.judge, suite
+    )
     print(text)
     if args.record:
         args.record.parent.mkdir(parents=True, exist_ok=True)
@@ -166,6 +196,9 @@ def main(argv: list[str] | None = None) -> int:
     except BudgetExceeded as exc:
         print(f"Stopped: {exc}", file=sys.stderr)
         return 3
+    except BotError as exc:
+        print(f"Bot error: {exc}", file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":

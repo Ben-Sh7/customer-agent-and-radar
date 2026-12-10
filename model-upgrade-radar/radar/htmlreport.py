@@ -71,12 +71,18 @@ def _pill(text: str, kind: str = "") -> str:
 def _example(d: Difference) -> str:
     source = f" ({escape(d.source)})" if d.source else ""
     reason = f'<p class="reason">{escape(d.reason)}{source}</p>' if d.reason else ""
+    tools = (
+        f'<p class="reason">Old tools: {escape(d.old_tools or "(none)")}<br>'
+        f"New tools: {escape(d.new_tools or '(none)')}</p>"
+        if d.old_tools or d.new_tools
+        else ""
+    )
     return (
         f"<details><summary>{escape(d.input_id)}: {escape(_clip(d.input))}</summary>"
         f'<div class="cols">'
         f'<div class="col"><h4>Old</h4><pre>{escape(d.old)}</pre></div>'
         f'<div class="col"><h4>New</h4><pre>{escape(d.new)}</pre></div>'
-        f"</div>{reason}</details>"
+        f"</div>{tools}{reason}</details>"
     )
 
 
@@ -140,7 +146,7 @@ def render_html(
         f"{banner_html}"
         '<div class="summary">'
         f'<div class="decision {escape(decision)}"><span>Decision</span><b>{escape(decision)}</b></div>'
-        f'<div class="stat"><b>{len(differences)} / {total}</b><span>inputs changed</span></div>'
+        f'<div class="stat"><b>{len({d.input_id for d in differences})} / {total}</b><span>inputs changed</span></div>'
         f'<div class="stat"><b>{len(clusters)}</b><span>patterns</span></div>'
         "</div>"
         f"{body}</main></body></html>\n"

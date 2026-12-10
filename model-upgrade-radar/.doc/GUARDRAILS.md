@@ -14,6 +14,12 @@ Controls that keep the tool, and the agents working on it, safe and honest. None
 | Vacuous seeds | A seed matching no inputs raises an error | `score_seed` |
 | Judge noise on crisp changes | Format (JSON validity/fields) and large length changes decided by deterministic checks, no LLM | `check_pair` in `compare.py` |
 | Model or input text injecting script into the HTML report | Every dynamic string is HTML-escaped; page has no JavaScript and a Content-Security-Policy `default-src 'none'` that blocks scripts and all network access | `radar/htmlreport.py`, `tests/test_htmlreport.py` |
+| Test inputs leaving the machine when testing a bot | `HttpAdapter` refuses any non-loopback host unless `--allow-remote`, and only accepts http/https URLs | `adapters.py`, `tests/test_bot.py` |
+| Malformed or hostile bot responses | Strict schema validation, size caps (reply 20k characters, 50 tool calls, 50k per result, 1 MB response) and a request timeout; invalid responses raise a clear error | `adapters.py` |
+| A `--bot` spec used to import arbitrary code paths | Python specs must match `package.module:function` | `adapters.py` |
+| Spend through the bot | Each real bot request counts against `--max-calls`; cache hits are free; the bot also enforces its own LLM budget | `adapters.py` |
+| Prompt-change tests against a bot that forbids them | A 403 is mapped to a hint to start the bot with `--allow-prompt-override`; the radar never sends a prompt unless it differs from the baseline | `adapters.py`, `pipeline.py` |
+| Tool-call noise reported as regressions | Free-text arguments ignored, only short identifier-like values compared; retrieval compared per article; the new side is re-sampled in the control run | `compare.py` |
 | Overwriting curated or reproducible inputs | `gen-inputs` refuses to overwrite without `--force`; spend capped by `--max-calls` (default 200) | `cli.py` |
 | Secrets | API key only from environment; `.env*` ignored by git | `.gitignore`, hook |
 
@@ -38,3 +44,7 @@ Controls that keep the tool, and the agents working on it, safe and honest. None
 - No PII scrubbing: inputs and outputs are sent to the API as-is. Do not use real customer data.
 - No rate-limit handling beyond the SDK's built-in retries.
 - The HTML report was checked visually once in Edge (dark mode) on simulated data only; light mode and phone width were not checked in a browser.
+- `PythonAdapter` imports and runs the named module in this process with full permissions. The spec comes from the command line, so only point it at code you trust.
+- The tool-call and retrieval checks are heuristics (identifier-like arguments are short tokens without spaces; retrieval overlap threshold 0.5 per article) and assume the bot's tool names (`search_knowledge_base`). They have been exercised on a simulated bot and on the real support-agent with a scripted model, never on a real LLM.
+- `nimbus_support/prompt.txt` is a snapshot of the bot's default prompt; nothing checks that it still matches, so a drifted snapshot would make the "new" side differ for the wrong reason.
+- Bot-mode comparison reports tool changes and reply changes separately; a reply regression on an input whose tool use also changed is reported as its own finding.
