@@ -12,6 +12,7 @@ from radar.appio import load_app, save_results
 from radar.clients import Budget, BudgetExceeded, make_client
 from radar.evalsuite import affected_ids, load_seeds, render_suite_markdown, run_seed_suite
 from radar.geninputs import generate_inputs
+from radar.htmlreport import render_html
 from radar.pipeline import compare_versions
 from radar.report import decide, render_markdown, summarize
 
@@ -100,10 +101,21 @@ def cmd_run(args: argparse.Namespace) -> int:
         comparison.verifications,
     )
     (out_dir / "report.md").write_text(report, encoding="utf-8")
+    html_report = render_html(
+        app.name,
+        comparison.old_name,
+        comparison.new_name,
+        comparison.differences,
+        len(app.inputs),
+        comparison.clusters,
+        comparison.verifications,
+    )
+    (out_dir / "report.html").write_text(html_report, encoding="utf-8")
     print(summarize(comparison.differences, len(app.inputs)))
     decision = decide(comparison.clusters)
     print(f"Decision: {decision}")
     print(f"Report: {out_dir / 'report.md'}")
+    print(f"HTML report (open in a browser): {out_dir / 'report.html'}")
     return 1 if decision == "no-go" else 0
 
 

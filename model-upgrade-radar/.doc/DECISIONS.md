@@ -38,3 +38,6 @@ JSON validity, JSON field set and large length changes are decided in code (no A
 
 ## 2026-12-10: generated inputs are created once and committed
 `radar gen-inputs` refuses to overwrite without `--force`. Regenerating per run would make results irreproducible. Scenarios come from an optional `scenarios.txt` per app (no YAML dependency).
+
+## 2026-12-10: UI = static HTML report, not a web app
+`radar run` also writes `report.html`: one self-contained file, no server, no JavaScript, opened from disk. Expand/collapse uses `<details>`. A dashboard with a backend (Stage 4) stays optional; a static file keeps the "single local tool" decision and lets anyone open results without installing anything.

@@ -20,7 +20,8 @@ inputs.jsonl + prompt(s) ──► runner ──► results_old.jsonl / results_
 - `compare.py`: decides which input pairs differ meaningfully.
 - `cluster.py`: groups differences and produces hypotheses.
 - `verify.py`: tests hypotheses on generated inputs.
-- `report.py`: renders the report and the go/no-go decision.
+- `report.py`: Markdown report and the go/no-go decision.
+- `htmlreport.py`: single-file static HTML report (no JS, escaped, CSP), written next to the Markdown one.
 - `cli.py`: `radar run | compare | report`.
 
 ## Examples

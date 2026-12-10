@@ -34,7 +34,8 @@ Mark a stage done only when its exit criteria are verified.
 **When an API key exists, follow `.plan/RESUME.md`.**
 
 ## Stage 4 (optional): web dashboard
-- [ ] Small API + page to browse reports
+- [x] Static HTML report per run (`report.html`)
+- [ ] Browse/compare multiple runs (needs a small server or an index page)
 
 ## Portfolio
 - [x] README (honest: results table is empty until a real run)

@@ -4,7 +4,7 @@
 
 Model Upgrade Radar runs the same inputs through two versions of an LLM application, finds the differences that matter, **groups them into patterns, explains each pattern in one sentence, and checks that explanation on fresh inputs**. It ends with a go / review / no-go decision and a CI exit code.
 
-> **Status: working prototype, not yet measured on real models.** Everything below is implemented and covered by 71 offline tests, but those tests use a *simulated* model. The headline metrics are still empty (see [Results](#results)) until the first run with a real API key.
+> **Status: working prototype, not yet measured on real models.** Everything below is implemented and covered by 77 offline tests, but those tests use a *simulated* model. The headline metrics are still empty (see [Results](#results)) until the first run with a real API key.
 
 ## The problem
 
@@ -24,7 +24,7 @@ inputs + prompt ─► run on OLD and NEW ─► compare ─► cluster ─► v
 2. **Compare:** identical outputs are skipped. Crisp changes (valid JSON became invalid, fields appeared or vanished, output became much shorter or longer) are decided in code with no API call. Everything else goes to an LLM judge that decides whether the *behavior* changed, not merely the wording.
 3. **Cluster:** differences are split by category and grouped by similarity of the judge's reasons (TF-IDF, pure Python). A model then writes one hypothesis per group, such as "Refuses refund questions it used to answer."
 4. **Verify (`--verify`):** a generator writes fresh inputs that *should* show the change and controls that *should not*. A hypothesis is `confirmed`, `refuted`, `too-broad` or `inconclusive`.
-5. **Report:** patterns ranked by severity, a decision, and exit code 1 on `no-go` so it can gate a CI pipeline.
+5. **Report:** patterns ranked by severity, a decision, and exit code 1 on `no-go` so it can gate a CI pipeline. Each run writes `report.md` and a self-contained `report.html` (no server or JavaScript; open it from disk, expand any example to see the old and new answers side by side).
 
 ### Example report
 
@@ -130,9 +130,9 @@ More in [`.doc/DECISIONS.md`](.doc/DECISIONS.md) and [`.doc/GUARDRAILS.md`](.doc
 ## Project layout
 
 ```
-radar/        core: clients, runner, compare, cluster, verify, evalsuite, geninputs, report, cli
+radar/        core: clients, runner, compare, cluster, verify, evalsuite, geninputs, report, htmlreport, cli
 examples/     three apps: prompt + inputs + seeds
-tests/        71 offline tests (simulated models)
+tests/        77 offline tests (simulated models)
 .claude/      working template for AI coding agents: agents, rules, skills, hooks
 .plan/ .doc/  roadmap, resume checklist, architecture, decisions, guardrails
 ```

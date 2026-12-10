@@ -13,6 +13,7 @@ Controls that keep the tool, and the agents working on it, safe and honest. None
 | Noise mistaken for regression | Control seed re-samples the same model and must report nothing | `evalsuite.py` |
 | Vacuous seeds | A seed matching no inputs raises an error | `score_seed` |
 | Judge noise on crisp changes | Format (JSON validity/fields) and large length changes decided by deterministic checks, no LLM | `check_pair` in `compare.py` |
+| Model or input text injecting script into the HTML report | Every dynamic string is HTML-escaped; page has no JavaScript and a Content-Security-Policy `default-src 'none'` that blocks scripts and all network access | `radar/htmlreport.py`, `tests/test_htmlreport.py` |
 | Overwriting curated or reproducible inputs | `gen-inputs` refuses to overwrite without `--force`; spend capped by `--max-calls` (default 200) | `cli.py` |
 | Secrets | API key only from environment; `.env*` ignored by git | `.gitignore`, hook |
 
@@ -36,3 +37,4 @@ Controls that keep the tool, and the agents working on it, safe and honest. None
 - `gen-inputs` asks the model not to produce real personal data, but nothing verifies that.
 - No PII scrubbing: inputs and outputs are sent to the API as-is. Do not use real customer data.
 - No rate-limit handling beyond the SDK's built-in retries.
+- The HTML report was checked visually once in Edge (dark mode) on simulated data only; light mode and phone width were not checked in a browser.
