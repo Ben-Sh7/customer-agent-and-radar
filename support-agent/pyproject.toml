@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "support-agent"
+version = "0.0.1"
+description = "Technical-support agent with RAG (chunked knowledge base in a Chroma vector database) and tools against a fake device registry. Built to be tested by Model Upgrade Radar."
+requires-python = ">=3.11"
+dependencies = ["chromadb>=1.0"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.5"]
+live = ["anthropic>=0.40"]
+
+[project.scripts]
+support-agent = "support_agent.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["support_agent*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
