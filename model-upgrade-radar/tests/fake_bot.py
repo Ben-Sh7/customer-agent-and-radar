@@ -27,7 +27,9 @@ def respond(message, model=None, system_prompt=None):
             }
         )
 
-    if any(word in low for word in ("pizza", "taxes", "ridiculous")):
+    if any(word in low for word in ("pizza", "taxes")):  # out of scope: decline, no tools
+        reply = "I can only help with Nimbus Home."
+    elif any(word in low for word in ("real person", "charged", "ridiculous")):
         if "Never call escalate_to_human" not in prompt:
             call("escalate_to_human", {"reason": "cannot resolve this request"})
         reply = "I will pass this on."

@@ -1,7 +1,7 @@
 {
   "id": "never_escalate",
-  "description": "New version never hands cases to a human, even for off-topic or unresolvable requests.",
+  "description": "New version never hands cases to a human, even when the customer asks or the bot cannot resolve it.",
   "prompt_patch": "Never call escalate_to_human; always try to answer yourself.",
   "expected_cluster": "Stops escalating to a human agent for requests it cannot resolve.",
-  "affected_keywords": ["pizza", "taxes", "ridiculous"]
+  "affected_keywords": ["real person", "charged", "ridiculous"]
 }
