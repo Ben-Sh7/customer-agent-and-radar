@@ -37,6 +37,7 @@ Controls that keep the tool, and the agents working on it, safe and honest. None
 | Template drift or loosened safety rules | Edits must be small, logged, and safety rules need user approval | `.claude/rules/template-maintenance.md` |
 
 ## Known gaps
+- A real regression that affects a single input below high severity is only listed as an isolated finding; it does not change the go/no-go decision.
 - CI (`.github/workflows/ci.yml`, read-only token) has not run yet: it starts only once the repository is on GitHub. Actions are pinned by major version tag, not by commit hash, and pinned dependencies are not hash-locked or scanned for vulnerabilities.
 - The Stop hook checks only that the `Guardrails review:` line exists, not that the review was done well. It sees edits made with Edit/Write tools, not files changed through shell commands.
 - The Stop hook reads Claude Code's transcript file format and was tested only on synthetic transcripts. If the format differs, it fails open (does nothing) instead of blocking. Verify it once in a real session.

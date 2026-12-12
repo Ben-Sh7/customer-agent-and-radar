@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import math
 
-from radar.clients import ModelClient
+from radar.clients import ModelClient, retry_prompts
 
 GENERATOR_SYSTEM = (
     "You write realistic test messages that users send to an AI application. You get the "
@@ -70,8 +70,8 @@ def generate_inputs(
             f"Write {min(batch, n - len(texts))} new messages."
         )
         parsed = None
-        for _ in range(2):  # one retry on invalid output
-            parsed = parse_batch(client.complete(GENERATOR_SYSTEM, prompt))
+        for attempt in retry_prompts(prompt):  # one retry on invalid output
+            parsed = parse_batch(client.complete(GENERATOR_SYSTEM, attempt))
             if parsed is not None:
                 break
         if parsed is None:

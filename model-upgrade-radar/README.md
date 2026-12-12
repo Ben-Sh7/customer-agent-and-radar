@@ -4,7 +4,7 @@
 
 Model Upgrade Radar runs the same inputs through two versions of an LLM application, finds the differences that matter, **groups them into patterns, explains each pattern in one sentence, and checks that explanation on fresh inputs**. It ends with a go / review / no-go decision and a CI exit code.
 
-> **Status: working prototype, not yet measured on real models.** Everything below is implemented and covered by 124 offline tests, but those tests use a *simulated* model. The headline metrics are still empty (see [Results](#results)) until the first run with a real API key.
+> **Status: working prototype, not yet measured on real models.** Everything below is implemented and covered by offline tests, but those tests use a *simulated* model. The headline metrics are still empty (see [Results](#results)) until the first run with a real API key.
 
 ## The problem
 
@@ -76,7 +76,16 @@ Every command takes `--max-calls`, a hard cap on real API calls (cache hits are 
 
 ## Testing a real bot (tools and RAG)
 
-The radar can also test a real bot, such as the `support-agent` (the companion project) (a technical-support bot that retrieves from a chunked knowledge base in a vector database and calls tools). It sends the same inputs to the bot once per model, records the reply **and the tool calls**, and compares both.
+The radar can also test a real bot, such as the companion project `support-agent` (a technical-support bot that retrieves from a chunked knowledge base in a vector database and calls tools). It sends the same inputs to the bot once per model, records the reply **and the tool calls**, and compares both.
+
+Setup, once. Put the two project folders side by side, then in the radar's environment:
+
+```bash
+pip install -e "../support-agent[live]"   # install the bot next to the radar
+support-agent ingest                      # build its knowledge base (downloads ~80 MB the first time)
+```
+
+Both the bot and the radar's judge use `ANTHROPIC_API_KEY`.
 
 ```bash
 # the bot as a Python function (in process) or as an HTTP service
@@ -157,7 +166,7 @@ More in [`.doc/DECISIONS.md`](.doc/DECISIONS.md) and [`.doc/GUARDRAILS.md`](.doc
 ```
 radar/        core: clients, adapters, runner, compare, cluster, verify, evalsuite, geninputs, report, htmlreport, cli
 examples/     three apps: prompt + inputs + seeds
-tests/        124 offline tests (simulated models)
+tests/        offline tests (simulated models)
 .claude/      working template for AI coding agents: agents, rules, skills, hooks
 .plan/ .doc/  roadmap, resume checklist, architecture, decisions, guardrails
 ```

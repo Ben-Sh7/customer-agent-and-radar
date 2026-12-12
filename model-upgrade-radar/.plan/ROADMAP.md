@@ -31,7 +31,7 @@ Mark a stage done only when its exit criteria are verified.
 - [ ] Run the seeded suite on all 3 apps with real models
 - [ ] Record detection rate in `.doc/RESULTS.md` from a REAL run
 
-**When an API key exists, follow `.plan/RESUME.md`.**
+**The live run needs an API key; see the unchecked items above.**
 
 ## Stage 4 (optional): web dashboard
 - [x] Static HTML report per run (`report.html`)

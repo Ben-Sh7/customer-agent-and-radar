@@ -10,3 +10,5 @@ __pycache__/
 .radar_cache/
 runs/
 .claude/settings.local.json
+# personal working notes, kept locally
+.plan/RESUME.md

@@ -14,7 +14,7 @@ from datetime import datetime
 from pathlib import Path
 
 from radar.appio import App
-from radar.clients import ModelClient
+from radar.clients import ModelClient, retry_prompts
 from radar.cluster import Cluster
 from radar.pipeline import Comparison, compare_versions
 
@@ -50,6 +50,7 @@ class SeedResult:
     hypothesis_match: bool | None  # None = not evaluated (not detected, control, or invalid judge)
     false_clusters: int
     best_hypothesis: str = ""
+    isolated: int = 0  # findings shown but not counted
 
 
 @dataclass(frozen=True)
@@ -104,8 +105,8 @@ def affected_ids(seed: Seed, inputs: list[dict[str, str]]) -> set[str]:
 
 def hypothesis_matches(judge_client: ModelClient, hypothesis: str, truth: str) -> bool | None:
     prompt = f"<hypothesis>{hypothesis}</hypothesis>\n<ground_truth>{truth}</ground_truth>"
-    for _ in range(2):
-        text = judge_client.complete(MATCH_SYSTEM, prompt)
+    for attempt in retry_prompts(prompt):
+        text = judge_client.complete(MATCH_SYSTEM, attempt)
         start, end = text.find("{"), text.rfind("}")
         if start == -1 or end <= start:
             continue
@@ -124,9 +125,11 @@ def score_seed(
     clusters: Sequence[Cluster],
     judge_client: ModelClient,
 ) -> SeedResult:
+    isolated = sum(c.isolated for c in clusters)
+    clusters = [c for c in clusters if not c.isolated]
     affected = affected_ids(seed, inputs)
     if seed.is_control:
-        return SeedResult(seed.id, True, 0, not clusters, None, len(clusters))
+        return SeedResult(seed.id, True, 0, not clusters, None, len(clusters), isolated=isolated)
     if not affected:
         raise ValueError(f"Seed {seed.id!r} matches no inputs; fix its affected_keywords")
 
@@ -136,7 +139,9 @@ def score_seed(
     best = max(clusters, key=lambda c: (overlap(c), -len(c.members)), default=None)
     false_clusters = sum(1 for c in clusters if overlap(c) == 0)
     if best is None or overlap(best) == 0:
-        return SeedResult(seed.id, False, len(affected), False, None, false_clusters)
+        return SeedResult(
+            seed.id, False, len(affected), False, None, false_clusters, isolated=isolated
+        )
     recall = overlap(best) / len(affected)
     precision = overlap(best) / len(best.members)
     detected = recall >= MIN_RECALL and precision >= MIN_PRECISION
@@ -146,7 +151,14 @@ def score_seed(
         else None
     )
     return SeedResult(
-        seed.id, False, len(affected), detected, match, false_clusters, best.hypothesis
+        seed.id,
+        False,
+        len(affected),
+        detected,
+        match,
+        false_clusters,
+        best.hypothesis,
+        isolated,
     )
 
 
@@ -190,13 +202,13 @@ def render_suite_markdown(
         f"- control pass rate: {_pct(suite.control_pass_rate)}",
         f"- false clusters: {suite.false_clusters}",
         "",
-        "| seed | control | affected | detected | hypothesis match | false clusters |",
-        "|---|---|---|---|---|---|",
+        "| seed | control | affected | detected | hypothesis match | false clusters | isolated |",
+        "|---|---|---|---|---|---|---|",
     ]
     for r in suite.results:
         match = "n/a" if r.hypothesis_match is None else str(r.hypothesis_match)
         lines.append(
             f"| {r.seed_id} | {r.is_control} | {r.affected} | {r.detected} | {match} "
-            f"| {r.false_clusters} |"
+            f"| {r.false_clusters} | {r.isolated} |"
         )
     return "\n".join([*lines, ""])

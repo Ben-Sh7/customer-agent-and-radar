@@ -56,3 +56,9 @@ The first cache key held only the bot's name, model, prompt and message, so a ch
 
 ## 2026-12-12: pinned versions, CI and no license
 `constraints.txt` pins what was tested and `ruff` is pinned exactly, because its default rules change between versions. CI runs lint and tests on Linux and Windows, Python 3.11 and 3.13. No license file: this is a study project shown in interviews, so all rights stay with the author (the user's decision).
+
+## 2026-12-12: stricter judge after the first real run
+First live run (claude-haiku-5-5 against itself, `nimbus_support`): 100% detection but the control failed, with 12 of 19 inputs flagged although nothing had changed. Replayed from cache: the deterministic tool checks reported 1 difference, the LLM judge 12, mostly extra or missing details and follow-up offers. The judge now reports only changes of behavior. Also fixed: the hypothesis step did not see which tools changed. The 100% from that run is not meaningful and must not be quoted without the control result. If noise remains, require a pattern to cover more than one input.
+
+## 2026-12-12: isolated findings, and retries that bypass the cache
+A difference seen on one input only, below high severity, is listed as an isolated finding and no longer changes the decision or counts as a false cluster (approved by the user). Unjudged items stay counted. Separately: a retry after invalid model output sent the identical request, so the cache replayed the same bad answer; retries now carry a note that changes the key.

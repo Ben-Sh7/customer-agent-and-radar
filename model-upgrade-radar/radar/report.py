@@ -15,7 +15,9 @@ def summarize(differences: list[Difference], total: int) -> str:
 
 
 def decide(clusters: Sequence[Cluster]) -> str:
-    """ "no-go" if any high-severity cluster; "review" if medium, unjudged or unrated; else "go"."""
+    """ "no-go" for a high-severity pattern; "review" for medium, unjudged or unrated ones;
+    else "go". Isolated findings do not count."""
+    clusters = [c for c in clusters if not c.isolated]
     if any(c.severity == "high" for c in clusters):
         return "no-go"
     if any(c.severity in ("medium", "") for c in clusters):
@@ -49,7 +51,11 @@ def render_markdown(
 
     if clusters:
         lines += ["", f"## Decision: {decide(clusters)}", "", "## Patterns", ""]
+        noted = False
         for i, c in enumerate(clusters, 1):
+            if c.isolated and not noted:
+                lines += ["## Isolated findings (one input each, not counted)", ""]
+                noted = True
             rating = f"{c.category}/{c.severity}" if c.severity else c.category
             lines += [
                 f"### {i}. {c.hypothesis}",

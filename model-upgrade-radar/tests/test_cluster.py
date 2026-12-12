@@ -4,6 +4,7 @@ from radar.clients import FakeClient
 from radar.cluster import (
     HYPOTHESIS_SYSTEM,
     Cluster,
+    build_hypothesis_prompt,
     cluster_differences,
     group_by_similarity,
     parse_hypothesis,
@@ -103,3 +104,22 @@ def test_decision_rules():
     assert decide([cluster_with("low"), cluster_with("medium")]) == "review"
     assert decide([cluster_with("", "unjudged")]) == "review"
     assert decide([cluster_with("medium"), cluster_with("high")]) == "no-go"
+
+
+def test_the_hypothesis_prompt_shows_tool_changes_for_bots():
+    with_tools = Difference(
+        "a",
+        "old",
+        "new",
+        "q",
+        "tools",
+        "high",
+        "Stopped calling a tool it used before",
+        "check",
+        "lookup_device(serial=NR1-1001)",
+        "",
+    )
+    prompt = build_hypothesis_prompt([with_tools], "tools")
+    assert "<old_tools>lookup_device(serial=NR1-1001)</old_tools>" in prompt
+    assert "<new_tools>(none)</new_tools>" in prompt
+    assert "_tools>" not in build_hypothesis_prompt([diff("b", "content", "low", "r")], "content")

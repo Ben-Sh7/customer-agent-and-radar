@@ -16,6 +16,16 @@ REFUSAL_MARKER = "[the model refused to answer]"
 TRUNCATED_MARKER = "[answer cut off at the length limit]"
 
 
+# Appended to a request that is retried after unusable output. It changes the cache key, so the
+# retry reaches the model instead of replaying the same bad answer.
+RETRY_NOTE = "\n\nYour previous reply was not valid. Reply with the JSON object only."
+
+
+def retry_prompts(prompt: str) -> tuple[str, str]:
+    """The prompt for the first attempt and for the single retry."""
+    return prompt, prompt + RETRY_NOTE
+
+
 class ModelClient(Protocol):
     name: str
 

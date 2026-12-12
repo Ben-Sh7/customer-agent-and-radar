@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 
-from radar.clients import ModelClient
+from radar.clients import ModelClient, retry_prompts
 from radar.cluster import Cluster
 from radar.compare import Judge
 from radar.runner import run_inputs
@@ -113,8 +113,8 @@ def verify_cluster(
         f"Write {n} trigger and {n} control messages."
     )
     probes = None
-    for _ in range(2):  # one retry on invalid output
-        probes = parse_probes(generator.complete(GENERATOR_SYSTEM, prompt), n)
+    for attempt in retry_prompts(prompt):  # one retry on invalid output
+        probes = parse_probes(generator.complete(GENERATOR_SYSTEM, attempt), n)
         if probes is not None:
             break
     if probes is None:

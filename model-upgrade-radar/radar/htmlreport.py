@@ -127,11 +127,14 @@ def render_html(
     decision = decide(clusters) if differences else "go"
     banner_html = f'<p class="banner">{escape(banner)}</p>' if banner else ""
     if differences:
-        cards = "".join(
+        cards = [
             _cluster_card(i, c, verifications[i - 1] if i <= len(verifications) else None)
             for i, c in enumerate(clusters, 1)
-        )
-        body = f"<h2>Patterns</h2>{cards}"
+        ]
+        counted = sum(not c.isolated for c in clusters)  # isolated ones are sorted last
+        if counted < len(cards):
+            cards.insert(counted, "<h2>Isolated findings (one input each, not counted)</h2>")
+        body = f"<h2>Patterns</h2>{''.join(cards)}"
     else:
         body = '<p class="empty">No significant behavior change detected.</p>'
     return (
@@ -147,7 +150,7 @@ def render_html(
         '<div class="summary">'
         f'<div class="decision {escape(decision)}"><span>Decision</span><b>{escape(decision)}</b></div>'
         f'<div class="stat"><b>{len({d.input_id for d in differences})} / {total}</b><span>inputs changed</span></div>'
-        f'<div class="stat"><b>{len(clusters)}</b><span>patterns</span></div>'
+        f'<div class="stat"><b>{sum(not c.isolated for c in clusters)}</b><span>patterns</span></div>'
         "</div>"
         f"{body}</main></body></html>\n"
     )
