@@ -53,3 +53,6 @@ The new side sends a system prompt only if it differs from the app's `prompt.txt
 
 ## 2026-12-12: bot answers are cached only per bot version
 The first cache key held only the bot's name, model, prompt and message, so a changed bot replayed old answers. Bots now report a fingerprint (`bot_version()` or `/health`); without one nothing is cached. Disabling the cache entirely was rejected because it would weaken the spend guardrail.
+
+## 2026-12-12: pinned versions, CI and no license
+`constraints.txt` pins what was tested and `ruff` is pinned exactly, because its default rules change between versions. CI runs lint and tests on Linux and Windows, Python 3.11 and 3.13. No license file: this is a study project shown in interviews, so all rights stay with the author (the user's decision).

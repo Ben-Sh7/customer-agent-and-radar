@@ -49,6 +49,8 @@ This output was produced by the code in this repo from a **simulated** model (th
 
 ## Quick start
 
+For the exact versions this was tested with, add the constraints file: `pip install -c constraints.txt -e ".[dev]"`.
+
 ```bash
 pip install -e ".[dev]"
 pytest -q                      # offline, no API key needed
