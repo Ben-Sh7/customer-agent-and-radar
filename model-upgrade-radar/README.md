@@ -4,7 +4,7 @@
 
 Model Upgrade Radar runs the same inputs through two versions of an LLM application, finds the differences that matter, **groups them into patterns, explains each pattern in one sentence, and checks that explanation on fresh inputs**. It ends with a go / review / no-go decision and a CI exit code.
 
-> **Status: working prototype, not yet measured on real models.** Everything below is implemented and covered by offline tests, but those tests use a *simulated* model. The headline metrics are still empty (see [Results](#results)) until the first run with a real API key.
+> **Status: working prototype with first real measurements** on a small set (see [Results](#results)). The offline tests use a *simulated* model.
 
 ## The problem
 
@@ -120,13 +120,29 @@ Three example apps cover different failure types: [`support_bot`](examples/suppo
 
 ## Results
 
-| App | Inputs | Detection rate | Hypothesis accuracy | Control pass | False clusters |
-|---|---|---|---|---|---|
-| support_bot | pending | pending | pending | pending | pending |
-| extractor | pending | pending | pending | pending | pending |
-| summarizer | pending | pending | pending | pending | pending |
+First real runs (2026-12-12, `claude-haiku-5-5` as bot and judge), testing the `support-agent` bot **against itself**, so any change reported on the control run is a false alarm. 19 inputs, 3 seeded regressions.
 
-*Nothing here is measured yet. `radar eval --record` appends real runs, with models and date, to `.doc/RESULTS.md`, and this table will be filled from that file only.*
+| Run | Detection | Hypothesis accuracy | Control | False clusters | What changed before it |
+|---|---|---|---|---|---|
+| 1 | 100% | 33% | failed | 43 | first live run |
+| 2 | 100% | 100% | failed | 18 | judge counts only changes of behavior |
+| 3 | 100% | 67% | **passed** | 1 | one-input findings listed separately; real retry; billing rule in the bot |
+
+How to read this honestly:
+
+- Run 1's 100% detection meant nothing: the radar flagged almost everything, including the control.
+- The control also earned its keep in the other direction: replaying run 2 showed that the bot itself sometimes only *offered* to hand a billing problem to a person. That was a real inconsistency in the bot, not radar noise.
+- **The judge and the rules were tuned on these same 19 inputs.** Run 3 shows the fixes work here; the second app below is a first, easy check that they hold elsewhere.
+- With 3 seeds, one hypothesis is 33 points; 67% versus 100% is one item.
+- Findings seen on a single input are not counted (0 on the control, 3 to 8 on the seeded runs). Those on seeded runs have not been reviewed, so some may be real effects that did not group into a pattern.
+
+**Second app, not used for tuning:** `extractor` (model mode, 12 inputs, 3 seeds), run once on 2026-12-12:
+
+| Detection | Hypothesis accuracy | Control | False clusters |
+|---|---|---|---|
+| 100% | 100% | passed | 0 |
+
+It is an easier test: its output is strict JSON, so most seeded changes are caught by deterministic checks rather than by the judge. `support_bot` and `summarizer` have not been run on real models. Every run is recorded in [`.doc/RESULTS.md`](.doc/RESULTS.md).
 
 ## Compared with existing tools
 
@@ -154,7 +170,7 @@ More in [`.doc/DECISIONS.md`](.doc/DECISIONS.md) and [`.doc/GUARDRAILS.md`](.doc
 
 ## Limitations
 
-- **Not validated on real models yet.** No real-model numbers exist; the thresholds in the deterministic length check are untested guesses.
+- **Lightly validated.** Two small apps and one model; the judge was tuned on one of them. The thresholds of the deterministic length check are still untested guesses.
 - Clustering is single-link on word overlap: it can chain unrelated groups and cannot match synonyms ("declines" vs "refuses").
 - The judge is an LLM, so it is itself noisy; the control seed is the measure of how much.
 - Only a few dozen hand-written or generated inputs per app so far, far fewer than a production suite.
