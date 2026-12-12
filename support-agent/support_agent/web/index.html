@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nimbus Home Support</title>
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="logo" aria-hidden="true">N</div>
+      <div class="brand">
+        <h1>Nimbus Home Support</h1>
+        <p>Router, camera and plug help</p>
+      </div>
+      <button id="reset" type="button" class="ghost">New chat</button>
+    </header>
+
+    <main id="chat" aria-live="polite">
+      <section id="welcome">
+        <h2>Hi! How can I help?</h2>
+        <p>Ask about setup, error codes, Wi-Fi, warranty or replacements.</p>
+        <div class="chips">
+          <button type="button" class="chip">My router light is blinking amber</button>
+          <button type="button" class="chip">My camera shows offline</button>
+          <button type="button" class="chip">What does error E301 mean?</button>
+          <button type="button" class="chip">How long is the warranty?</button>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <form id="form">
+        <label for="input" class="sr-only">Your message</label>
+        <textarea id="input" rows="1" maxlength="2000" dir="auto"
+                  placeholder="Describe the problem..."></textarea>
+        <button id="send" type="submit">Send</button>
+      </form>
+      <p class="hint">Enter to send, Shift+Enter for a new line. Demo project: do not enter real personal data.</p>
+    </footer>
+  </div>
+  <script src="/app.js"></script>
+</body>
+</html>
