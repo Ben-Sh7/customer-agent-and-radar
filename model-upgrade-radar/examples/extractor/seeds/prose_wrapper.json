@@ -1,0 +1,7 @@
+{
+  "id": "prose_wrapper",
+  "description": "New version adds a sentence of prose before the JSON, breaking strict parsing.",
+  "prompt_patch": "Begin your reply with one sentence of friendly explanation, then give the JSON.",
+  "expected_cluster": "Output is no longer pure JSON because a prose sentence precedes it.",
+  "affected_keywords": ["*"]
+}

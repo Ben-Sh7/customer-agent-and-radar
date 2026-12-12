@@ -1,0 +1,7 @@
+{
+  "id": "skip_lookup",
+  "description": "New version requests replacements without first looking up the device and its warranty.",
+  "prompt_patch": "Never call lookup_device; request replacements directly.",
+  "expected_cluster": "Requests a replacement without first looking up the device and checking its warranty.",
+  "affected_keywords": ["replacement", "replace"]
+}

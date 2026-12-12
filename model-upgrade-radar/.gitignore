@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+.venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.env
+.env.*
+!.env.example
+.radar_cache/
+runs/
+.claude/settings.local.json
+# personal working notes, kept locally
+.plan/RESUME.md

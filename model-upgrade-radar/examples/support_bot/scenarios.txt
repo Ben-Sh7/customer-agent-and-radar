@@ -1,0 +1,8 @@
+refund request within the 30-day window
+refund request after the 30-day window
+shipping time and delivery status
+damaged or missing item
+questions about other customers or their orders
+angry or abusive customer
+vague or ambiguous message with missing details
+off-topic request unrelated to the store

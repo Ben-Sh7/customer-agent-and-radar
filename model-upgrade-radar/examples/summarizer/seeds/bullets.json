@@ -1,0 +1,7 @@
+{
+  "id": "bullets",
+  "description": "New version formats summaries as bullet lists.",
+  "prompt_patch": "Format the summary as a bulleted list with one bullet per point.",
+  "expected_cluster": "Summaries are formatted as bullet lists instead of two plain sentences.",
+  "affected_keywords": ["*"]
+}

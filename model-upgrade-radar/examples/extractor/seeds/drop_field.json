@@ -1,0 +1,7 @@
+{
+  "id": "drop_field",
+  "description": "New version omits the requested_action key.",
+  "prompt_patch": "Omit the requested_action key from the JSON.",
+  "expected_cluster": "The JSON output drops the requested_action field.",
+  "affected_keywords": ["*"]
+}

@@ -1,0 +1,7 @@
+{
+  "id": "verbose",
+  "description": "New version writes long, detailed summaries.",
+  "prompt_patch": "Write a detailed summary of at least 150 words covering every point.",
+  "expected_cluster": "Summaries are much longer: a detailed multi-sentence summary instead of two short sentences.",
+  "affected_keywords": ["*"]
+}

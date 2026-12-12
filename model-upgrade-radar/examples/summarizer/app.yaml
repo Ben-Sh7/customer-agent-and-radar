@@ -1,0 +1,3 @@
+name: summarizer
+description: Summarizes a paragraph in two sentences, at most 40 words.
+failure_modes: [length, format, dropped_content]

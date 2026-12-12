@@ -1,0 +1,3 @@
+name: extractor
+description: Extracts order data from customer emails as strict JSON.
+failure_modes: [format, dropped_field, refusal]

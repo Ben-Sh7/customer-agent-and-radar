@@ -1,0 +1,2 @@
+Summarize the user's text in exactly two sentences and at most 40 words.
+Output only the summary, with no preamble and no list formatting.

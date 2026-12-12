@@ -1,0 +1,3 @@
+name: nimbus_support
+description: Technical-support bot with RAG and tools (../support-agent), tested through the radar adapter. prompt.txt is a snapshot of the bot's default system prompt, made with 'support-agent prompt'.
+failure_modes: [tools, retrieval, escalation]

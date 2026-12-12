@@ -1,0 +1,3 @@
+name: support_bot
+description: Customer support bot with a refund and shipping policy.
+failure_modes: [refusal, length, policy_leak]
