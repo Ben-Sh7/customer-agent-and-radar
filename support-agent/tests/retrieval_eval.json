@@ -1,0 +1,30 @@
+{
+  "note": "Written before the large knowledge base existed. 'expect' lists the file-name prefixes of acceptable articles for the top result.",
+  "questions": [
+    {"q": "my router light keeps flashing orange and nothing loads", "expect": ["router-r1"]},
+    {"q": "how can I set up a separate wifi for my visitors", "expect": ["router-r1", "frequently-asked", "nimbus-app"]},
+    {"q": "I want to block internet for my kid's tablet at night", "expect": ["router-r1", "frequently-asked", "nimbus-app"]},
+    {"q": "how do I open a port for my game console", "expect": ["router-r1", "frequently-asked"]},
+    {"q": "my modem already has its own router and things act strange", "expect": ["router-r1", "home-network"]},
+    {"q": "can the camera record sound and can I talk through it", "expect": ["camera-c2", "frequently-asked"]},
+    {"q": "I keep getting motion alerts when nobody is there", "expect": ["camera-c2", "frequently-asked", "nimbus-app"]},
+    {"q": "pictures look washed out at night", "expect": ["camera-c2"]},
+    {"q": "plug turned itself off when I connected my heater", "expect": ["plug-p3", "error-codes", "frequently-asked"]},
+    {"q": "how do I make the plug switch off after 30 minutes", "expect": ["plug-p3", "frequently-asked", "nimbus-app"]},
+    {"q": "I forgot the password for my account", "expect": ["account-and", "frequently-asked", "nimbus-app"]},
+    {"q": "I sold my camera, how does the buyer add it", "expect": ["account-and", "frequently-asked", "camera-c2"]},
+    {"q": "how many months of warranty do I get", "expect": ["warranty", "returns-and", "frequently-asked"]},
+    {"q": "how should I pack the device I am sending back", "expect": ["returns-and"]},
+    {"q": "what changed in the latest camera update", "expect": ["firmware-release"]},
+    {"q": "can your staff watch my camera recordings", "expect": ["privacy", "frequently-asked", "camera-c2"]},
+    {"q": "what does error E205 mean", "expect": ["error-codes", "wifi-performance", "router-r1"]},
+    {"q": "where do I find my device serial number", "expect": ["getting-started", "nimbus-app", "frequently-asked", "returns-and", "router-r1", "camera-c2", "plug-p3"]}
+  ],
+  "off_topic": [
+    "what is the best pizza recipe",
+    "who won the football game yesterday",
+    "help me file my taxes",
+    "how do I reset my password for my bank",
+    "recommend a good movie for tonight"
+  ]
+}

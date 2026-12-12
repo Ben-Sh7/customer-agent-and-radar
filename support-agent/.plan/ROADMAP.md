@@ -14,6 +14,9 @@
 - [x] Retrieval measured with the real embedder on 12 held-out questions: 10/12 (see `.doc/RAG.md`)
 - 71 tests pass offline.
 
+## Stage 0.6: large knowledge base (done)
+- [x] 22 articles, about 34,000 words, 421 chunks; retrieval re-measured (see `.doc/RAG.md`)
+
 ## Stage 1: first real LLM run (needs ANTHROPIC_API_KEY)
 - [ ] `pip install -e ".[live]"`, `support-agent ingest`, then `support-agent chat "My router light is blinking amber"`
 - [ ] Check the tool-use loop with the real API (message format, `is_error` on tool results)

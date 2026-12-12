@@ -31,10 +31,11 @@ Source of truth for what protects the bot and the agent workflow. See `.claude/r
 | Skipping the guardrails review | Stop hook blocks finishing once when project files were edited and there is no `Guardrails review:` line | `.claude/hooks/guardrails_review.py` |
 
 ## Known gaps
+- Staying in scope (refusing questions about other companies or topics) is a prompt rule only. Retrieval can still return a look-alike article, and it has not been tested with a real model.
 - CI (`.github/workflows/ci.yml`, read-only token) has not run yet: it starts only once the repository is on GitHub. Actions are pinned by major version tag, not by commit hash, and pinned dependencies are not hash-locked or scanned for vulnerabilities.
 - The bot version fingerprint covers this package's code and the indexed text, not library versions.
 - **No real authentication.** The customer's identity is "whoever types a matching email". Acceptable for a fake registry and a demo; a real system needs authenticated sessions.
-- **Retrieval quality is only lightly measured.** 10 of 12 held-out questions got the right top article; the relevance threshold (0.62) was chosen from 13 queries and cuts at least one legitimate paraphrase while only just excluding a near-miss off-topic query. Dense retrieval is weak on bare error codes. See `.doc/RAG.md`.
+- **Retrieval quality is only lightly measured** (15 of 18 top results, 18 of 18 in the top three, on 421 chunks). The relevance threshold (0.62) lets through a look-alike off-topic question (bank password). See `.doc/RAG.md`.
 - **The embedding model is downloaded from the internet on first use** (about 80 MB, by Chroma, into `~/.cache/chroma`) with no checksum verification on our side.
 - The knowledge base is trusted, written by us. A real, user-editable knowledge base needs review and access control; the injection defenses above reduce the damage but do not stop a model from repeating false or harmful text from an article.
 - Prompt injection through the customer's message is only partly mitigated: the *actions* are guarded in code, the *wording of the reply* is not.

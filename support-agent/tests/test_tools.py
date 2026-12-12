@@ -93,7 +93,7 @@ def test_search_returns_articles_marked_as_reference_data(kb):
     _, data = call(ctx(kb), "search_knowledge_base", query="router factory reset hold button")
     assert "reference material" in data["note"]
     top = data["results"][0]
-    assert top["article"] == "Nimbus Router R1 troubleshooting"
+    assert top["article"].startswith("Nimbus Router R1")
     assert set(top) == {"id", "article", "section", "text", "distance"}
 
 

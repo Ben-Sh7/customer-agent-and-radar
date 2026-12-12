@@ -1,4 +1,7 @@
+from pathlib import Path
+
 from support_agent import cli
+from support_agent.kb import load_chunks
 from support_agent.prompt import SYSTEM_PROMPT
 
 
@@ -11,7 +14,8 @@ def test_chunks_command_shows_every_chunk_and_a_summary(capsys):
     assert cli.main(["chunks"]) == 0
     out = capsys.readouterr().out
     assert "router-r1-troubleshooting:002" in out and "Factory reset" in out
-    assert "35 chunks from 9 documents" in out
+    chunks = load_chunks(Path("knowledge_base"))
+    assert f"{len(chunks)} chunks from {len({c.doc_id for c in chunks})} documents" in out
 
 
 def test_chunks_full_prints_the_text(capsys):

@@ -6,7 +6,7 @@ A **technical-support bot with RAG** for a fictional smart-home product line (Ni
 
 ## How it works
 ```
-customer message ─► LLM ◄─► tools ─► search_knowledge_base ─► Chroma (35 chunks of 9 articles)
+customer message ─► LLM ◄─► tools ─► search_knowledge_base ─► Chroma (421 chunks of 22 articles)
                              ├─ lookup_device        (fake device registry)
                              ├─ request_replacement  (warranty rules enforced in code)
                              └─ escalate_to_human
@@ -40,7 +40,7 @@ See how the knowledge base is split with `support-agent chunks` (add `--full` fo
 From Python: `from support_agent.api import respond; respond("...", model="...")`. Both entry points return the same structure, documented in [.doc/RADAR_CONTRACT.md](.doc/RADAR_CONTRACT.md).
 
 ## Measured
-Retrieval, with the real MiniLM embedder, on 12 held-out questions: the right article was the top result for **10 of 12**; both off-topic questions correctly returned nothing. One miss was a correct article filtered out by the relevance threshold, the other a bare error-code query ("error E205"). A tiny sample, run on one machine on 2026-12-10; see [.doc/RAG.md](.doc/RAG.md). No measurements of the LLM behavior exist yet.
+Retrieval, with the real MiniLM embedder, over 421 chunks and 18 questions written before the articles: the right article was the top result for **15 of 18** and among the top three for **18 of 18**; 4 of 5 off-topic questions returned nothing. A small sample on one machine (2026-12-12); see [.doc/RAG.md](.doc/RAG.md). No measurements of the LLM behavior exist yet.
 
 ## Tools
 | Tool | Purpose |
@@ -52,6 +52,6 @@ Retrieval, with the real MiniLM embedder, on 12 held-out questions: the right ar
 
 ## Limitations
 - Fake registry only; identity is "whoever types a matching email", not real authentication.
-- The knowledge base is nine short articles written for this project, so it says little about large, messy documentation. Retrieval is dense-only (no keyword search), which is weak on exact error codes.
+- The knowledge base is 22 fictional articles written for this project; it is clean and consistent in a way real documentation is not. Retrieval is dense-only (no keyword search), which is weak on exact error codes.
 - Single-turn requests, one LLM provider (Anthropic), standard-library HTTP server for local use.
 - See [.doc/GUARDRAILS.md](.doc/GUARDRAILS.md) for every protection and the known gaps.
