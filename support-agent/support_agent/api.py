@@ -15,12 +15,12 @@ from pathlib import Path
 from typing import Any
 
 from support_agent.agent import AgentResult, run_agent
+from support_agent.config import default_model
 from support_agent.kb import KnowledgeBase, make_embedder
 from support_agent.llm import LLM, AnthropicLLM, Budget, BudgetedLLM
 from support_agent.prompt import SYSTEM_PROMPT
 from support_agent.version import fingerprint
 
-DEFAULT_MODEL = "claude-haiku-5-5"
 DEFAULT_KB_DB = ".kb_db"
 DEFAULT_EMBEDDER = "minilm"
 
@@ -70,7 +70,7 @@ def respond(
     result = run_agent(
         message,
         llm if llm is not None else _default_llm(),
-        model=model or os.environ.get("SUPPORT_AGENT_MODEL", DEFAULT_MODEL),
+        model=model or default_model(),
         kb=kb if kb is not None else _default_kb(),
         system_prompt=system_prompt or SYSTEM_PROMPT,
     )

@@ -9,13 +9,13 @@ import webbrowser
 from pathlib import Path
 
 from support_agent.agent import run_agent
+from support_agent.config import default_model
 from support_agent.demo import DemoLLM
 from support_agent.kb import KnowledgeBase, load_chunks, make_embedder
 from support_agent.llm import AnthropicLLM, Budget, BudgetedLLM, BudgetExceeded
 from support_agent.prompt import SYSTEM_PROMPT
 from support_agent.server import make_server
 
-DEFAULT_MODEL = os.environ.get("SUPPORT_AGENT_MODEL", "claude-haiku-5-5")
 DEFAULT_MAX_CALLS = 500
 
 
@@ -46,7 +46,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     for name in ("chat", "serve", "ui"):
         p = sub.add_parser(name)
-        p.add_argument("--model", default=DEFAULT_MODEL)
+        p.add_argument("--model", default=default_model())
         _kb_args(p)
         p.add_argument(
             "--max-calls",
