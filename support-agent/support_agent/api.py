@@ -11,17 +11,15 @@ from __future__ import annotations
 
 import os
 from functools import lru_cache
-from pathlib import Path
 from typing import Any
 
 from support_agent.agent import AgentResult, run_agent
-from support_agent.config import default_model
+from support_agent.config import default_kb_db, default_model
 from support_agent.kb import KnowledgeBase, make_embedder
 from support_agent.llm import LLM, AnthropicLLM, Budget, BudgetedLLM
 from support_agent.prompt import SYSTEM_PROMPT
 from support_agent.version import fingerprint
 
-DEFAULT_KB_DB = ".kb_db"
 DEFAULT_EMBEDDER = "minilm"
 
 
@@ -46,7 +44,7 @@ def _default_llm() -> LLM:
 @lru_cache(maxsize=1)
 def _default_kb() -> KnowledgeBase:
     kb = KnowledgeBase(
-        Path(os.environ.get("SUPPORT_AGENT_KB_DB", DEFAULT_KB_DB)),
+        default_kb_db(),
         make_embedder(os.environ.get("SUPPORT_AGENT_EMBEDDER", DEFAULT_EMBEDDER)),
     )
     if kb.count() == 0:

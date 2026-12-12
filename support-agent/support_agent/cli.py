@@ -9,7 +9,7 @@ import webbrowser
 from pathlib import Path
 
 from support_agent.agent import run_agent
-from support_agent.config import default_model
+from support_agent.config import KB_SOURCE_DIR, default_kb_db, default_model
 from support_agent.demo import DemoLLM
 from support_agent.kb import KnowledgeBase, load_chunks, make_embedder
 from support_agent.llm import AnthropicLLM, Budget, BudgetedLLM, BudgetExceeded
@@ -20,7 +20,9 @@ DEFAULT_MAX_CALLS = 500
 
 
 def _kb_args(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--kb-db", type=Path, default=Path(".kb_db"), help="vector database folder")
+    parser.add_argument(
+        "--kb-db", type=Path, default=default_kb_db(), help="vector database folder"
+    )
     parser.add_argument(
         "--embedder",
         choices=["minilm", "hashing"],
@@ -35,13 +37,13 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", required=True)
 
     ingest = sub.add_parser("ingest", help="split the knowledge base into chunks and index them")
-    ingest.add_argument("--kb", type=Path, default=Path("knowledge_base"), help="markdown folder")
+    ingest.add_argument("--kb", type=Path, default=KB_SOURCE_DIR, help="markdown folder")
     _kb_args(ingest)
 
     sub.add_parser("prompt", help="print the default system prompt")
 
     chunks = sub.add_parser("chunks", help="show how the knowledge base is split into chunks")
-    chunks.add_argument("--kb", type=Path, default=Path("knowledge_base"), help="markdown folder")
+    chunks.add_argument("--kb", type=Path, default=KB_SOURCE_DIR, help="markdown folder")
     chunks.add_argument("--full", action="store_true", help="print the full text of every chunk")
 
     for name in ("chat", "serve", "ui"):
