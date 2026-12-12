@@ -22,6 +22,7 @@
 - הרצה: `radar run examples/support_bot --old <model> --new <model> [--verify] [--max-calls N]`
 - יצירת קלטים (פעם אחת, ואז לשמור): `radar gen-inputs examples/<app> --n 300 [--force]`
 - מדידה על רגרסיות מוזרעות: `radar eval examples/support_bot --old <model> --new <model> --record`
+- בדיקת בוט אמיתי: `radar run examples/nimbus_support --bot <python:module:function | http URL> --old <model> --new <model>`
 - מנגנוני הגנה: `.doc/GUARDRAILS.md`
 
 ## נהלי עבודה (חובה לכל הסוכנים)

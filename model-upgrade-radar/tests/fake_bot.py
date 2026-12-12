@@ -8,6 +8,10 @@ SERIAL = re.compile(r"[A-Z]{2}\d-\d{4}")
 EMAIL = re.compile(r"[\w.]+@[\w.]+\w")
 
 
+def bot_version():
+    return "fake-1"
+
+
 def respond(message, model=None, system_prompt=None):
     prompt = system_prompt or ""
     low = message.lower()

@@ -104,4 +104,5 @@ def test_protect_hook_blocks_env_but_not_example(tmp_path):
         ).returncode
 
     assert run(".env") == 2 and run(".env.local") == 2
+    assert run(".ENV") == 2 and run(".Env.Local") == 2 and run(".env.") == 2
     assert run(".env.example") == 0 and run("settings.py") == 0

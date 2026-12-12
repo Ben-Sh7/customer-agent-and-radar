@@ -1,32 +1,38 @@
 # Architecture
 
 ```
-inputs.jsonl + prompt(s) ──► runner ──► results_old.jsonl / results_new.jsonl
-                                              │
-                                           compare  (exact-match skip + LLM judge)
-                                              │  flagged differences
-                                           cluster  (embed → cluster → hypothesis per cluster)
-                                              │  hypotheses
-                                           verify   (new inputs probe each hypothesis)
-                                              │
-                                           report   (md/html + exit code for CI)
+model mode:  inputs.jsonl + prompt ─► runner ─► model (old) / model (new)
+bot mode:    inputs.jsonl ─► runner ─► adapter ─► bot (old model) / bot (new model)
+                                   │
+                                compare   tool-call checks, then format/length checks,
+                                   │      then an LLM judge for what is left
+                                cluster   by category, then TF-IDF similarity of reasons,
+                                   │      one LLM hypothesis per cluster
+                                verify    (model mode only, --verify) probe each hypothesis
+                                   │
+                                report    report.md + report.html, exit code for CI
 ```
 
 ## Modules (`radar/`)
-- `clients.py`: `ModelClient` protocol, `FakeClient`, `AnthropicClient`, `CachedClient` (disk cache).
-- `adapters.py`: bot adapters (`PythonAdapter`, `HttpAdapter`), response validation, bot cache and budget. Used by `radar run|eval --bot`.
-- `appio.py`: load example apps, read/write result JSONL.
-- `pipeline.py`: run old/new, compare, return a `Comparison`.
-- `runner.py`: executes inputs concurrently with retries; writes JSONL.
-- `compare.py`: decides which input pairs differ meaningfully.
-- `cluster.py`: groups differences and produces hypotheses.
+- `clients.py`: `ModelClient` protocol, `FakeClient`, `AnthropicClient`, disk cache, call budget.
+- `adapters.py`: `PythonAdapter`, `HttpAdapter`, response validation, versioned bot cache.
+- `appio.py`: load example apps, read and write result JSONL.
+- `runner.py`: runs inputs concurrently against a model or a bot.
+- `compare.py`: decides which pairs differ meaningfully.
+- `cluster.py`: groups differences and writes hypotheses.
 - `verify.py`: tests hypotheses on generated inputs.
-- `report.py`: Markdown report and the go/no-go decision.
-- `htmlreport.py`: single-file static HTML report (no JS, escaped, CSP), written next to the Markdown one.
-- `cli.py`: `radar run | compare | report`.
+- `pipeline.py`: `compare_versions` (models) and `compare_bot`.
+- `evalsuite.py`: seeded-regression suite and metrics.
+- `geninputs.py`: generates test inputs once.
+- `report.py`, `htmlreport.py`: Markdown and static HTML reports.
+- `cli.py`: `radar run`, `radar eval`, `radar gen-inputs`.
+
+Retries and timeouts come from the Anthropic SDK and the HTTP adapter, not from the runner.
 
 ## Examples
-- `support_bot`
+`support_bot`, `extractor`, `summarizer` (model mode) and `nimbus_support` (bot mode, tests the
+separate `support-agent` project). Each has a prompt, inputs and seeds. `app.yaml` is a
+human-readable description only; no code reads it.
 
 ## Why this is not microservices
-Single local tool with a file-based pipeline; each stage reads and writes JSONL, so stages are testable and replayable without network.
+A single local command-line tool. Result files make runs inspectable without another call.

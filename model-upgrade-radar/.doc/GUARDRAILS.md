@@ -20,6 +20,7 @@ Controls that keep the tool, and the agents working on it, safe and honest. None
 | Spend through the bot | Each real bot request counts against `--max-calls`; cache hits are free; the bot also enforces its own LLM budget | `adapters.py` |
 | Prompt-change tests against a bot that forbids them | A 403 is mapped to a hint to start the bot with `--allow-prompt-override`; the radar never sends a prompt unless it differs from the baseline | `adapters.py`, `pipeline.py` |
 | Tool-call noise reported as regressions | Free-text arguments ignored, only short identifier-like values compared; retrieval compared per article; the new side is re-sampled in the control run | `compare.py` |
+| A changed bot answered from the cache (a regression reported as "no change") | The bot's version fingerprint is part of the cache key; a bot that reports none is not cached | `adapters.py`, `tests/test_bot.py` |
 | Overwriting curated or reproducible inputs | `gen-inputs` refuses to overwrite without `--force`; spend capped by `--max-calls` (default 200) | `cli.py` |
 | Secrets | API key only from environment; `.env*` ignored by git | `.gitignore`, hook |
 
@@ -48,3 +49,4 @@ Controls that keep the tool, and the agents working on it, safe and honest. None
 - The tool-call and retrieval checks are heuristics (identifier-like arguments are short tokens without spaces; retrieval overlap threshold 0.5 per article) and assume the bot's tool names (`search_knowledge_base`). They have been exercised on a simulated bot and on the real support-agent with a scripted model, never on a real LLM.
 - `nimbus_support/prompt.txt` is a snapshot of the bot's default prompt; nothing checks that it still matches, so a drifted snapshot would make the "new" side differ for the wrong reason.
 - Bot-mode comparison reports tool changes and reply changes separately; a reply regression on an input whose tool use also changed is reported as its own finding.
+- Bot caching trusts the bot's own version string: a bot whose version does not change when its behavior does would still be answered from the cache. Use a fresh `--cache-dir` when in doubt.

@@ -1,7 +1,9 @@
 """Tests for testing a real bot: adapters, tool-call and retrieval checks, bot-mode comparison.
 They use tests/fake_bot.py, a SIMULATED bot, so they prove the machinery, not real-bot behavior."""
 
+import importlib
 import json
+import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -458,3 +460,67 @@ def test_cli_bot_errors_are_reported_cleanly(tmp_path, patched_judge, capsys):
     )
     assert "--verify is not supported" in capsys.readouterr().err
     assert run_cli(tmp_path, "run", str(APP_DIR), "--bot", "nonsense", *args) == 2
+
+
+# ------------------------------------------------------------ cache and bot versions
+
+_VERSIONED_BOT = """
+def bot_version():
+    return {version!r}
+
+
+def respond(message, model=None, system_prompt=None):
+    return {{"reply": "answer from " + {version!r}}}
+"""
+
+
+def test_a_changed_bot_is_not_answered_from_the_cache(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(tmp_path))
+    monkeypatch.setattr(sys, "dont_write_bytecode", True)
+    replies = []
+    for version in ("v1", "version-2"):
+        source = _VERSIONED_BOT.format(version=version)
+        (tmp_path / "changing_bot.py").write_text(source, encoding="utf-8")
+        sys.modules.pop("changing_bot", None)
+        importlib.invalidate_caches()
+        bot = make_adapter("python:changing_bot:respond", tmp_path / "cache")
+        replies.append(bot.respond("q", "m").reply)
+    assert replies == ["answer from v1", "answer from version-2"]
+
+
+def test_a_bot_without_a_version_is_never_cached(tmp_path, monkeypatch, capsys):
+    (tmp_path / "unversioned_bot.py").write_text(
+        "calls = []\n"
+        "def respond(message, model=None, system_prompt=None):\n"
+        "    calls.append(message)\n"
+        "    return {'reply': str(len(calls))}\n",
+        encoding="utf-8",
+    )
+    monkeypatch.syspath_prepend(str(tmp_path))
+    bot = make_adapter("python:unversioned_bot:respond", tmp_path / "cache")
+    assert [bot.respond("q", "m").reply, bot.respond("q", "m").reply] == ["1", "2"]
+    assert "not cached" in capsys.readouterr().err
+
+
+def test_http_version_comes_from_health_and_is_optional(http_bot):
+    url, _ = http_bot()  # this server has no GET handler
+    assert HttpAdapter(url).version() is None
+
+    class Health(BaseHTTPRequestHandler):
+        def do_GET(self):
+            body = json.dumps({"ok": True, "version": "abc123"}).encode()
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Health)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        assert HttpAdapter(f"http://127.0.0.1:{server.server_port}").version() == "abc123"
+    finally:
+        server.shutdown()
+        server.server_close()

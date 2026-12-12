@@ -50,3 +50,6 @@ Tool use is structured data, so it is compared in code (no judge, no cost, no no
 
 ## 2026-12-10: prompt override only when it differs from the baseline
 The new side sends a system prompt only if it differs from the app's `prompt.txt` (a snapshot of the bot's default), so a control run sends none and works against a bot that has the override disabled.
+
+## 2026-12-12: bot answers are cached only per bot version
+The first cache key held only the bot's name, model, prompt and message, so a changed bot replayed old answers. Bots now report a fingerprint (`bot_version()` or `/health`); without one nothing is cached. Disabling the cache entirely was rejected because it would weaken the spend guardrail.

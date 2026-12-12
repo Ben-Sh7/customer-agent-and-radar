@@ -12,3 +12,5 @@ description: Scaffold a new example app under examples/ (prompt, inputs, config)
 2. Add a smoke test in `tests/` that loads the app and validates the files.
 3. List the app in `.doc/ARCHITECTURE.md` under Examples.
 4. Hand off to `eval-designer` to add seeded regressions.
+
+Note: `app.yaml` is a human-readable description; the code does not read it.

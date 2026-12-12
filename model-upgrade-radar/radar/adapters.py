@@ -17,6 +17,7 @@ import importlib
 import json
 import os
 import re
+import sys
 import threading
 import urllib.error
 import urllib.request
@@ -33,6 +34,8 @@ MAX_NAME_CHARS = 100
 MAX_RESULT_CHARS = 50_000
 MAX_RESPONSE_BYTES = 1_000_000
 HTTP_TIMEOUT_SECONDS = 120.0
+HEALTH_TIMEOUT_SECONDS = 10.0
+MAX_VERSION_CHARS = 200
 LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
 _PYTHON_SPEC = re.compile(r"^[A-Za-z_][\w.]*:[A-Za-z_]\w*$")
 
@@ -111,6 +114,10 @@ def response_to_dict(response: BotResponse) -> dict[str, Any]:
     }
 
 
+def _valid_version(value: Any) -> str | None:
+    return value if isinstance(value, str) and 0 < len(value) <= MAX_VERSION_CHARS else None
+
+
 # ------------------------------------------------------------------------ adapters
 
 
@@ -133,6 +140,17 @@ class PythonAdapter:
             raise BotError(f"{spec!r} is not callable")
         self.name = f"python:{spec}"
         self._function = function
+        self._module_name = module_name
+
+    def version(self) -> str | None:
+        """The bot module's ``bot_version()``, or None if it has none or it fails."""
+        function = getattr(sys.modules.get(self._module_name), "bot_version", None)
+        if not callable(function):
+            return None
+        try:
+            return _valid_version(function())
+        except Exception:  # noqa: BLE001  foreign code: no version just means no caching
+            return None
 
     def respond(self, message: str, model: str, system_prompt: str | None = None) -> BotResponse:
         try:
@@ -161,7 +179,17 @@ class HttpAdapter:
             )
         self.name = f"http:{base_url.rstrip('/')}"
         self._chat_url = base_url.rstrip("/") + "/chat"
+        self._health_url = base_url.rstrip("/") + "/health"
         self._timeout = timeout
+
+    def version(self) -> str | None:
+        """``version`` from GET /health, or None if the bot does not report one."""
+        try:
+            with urllib.request.urlopen(self._health_url, timeout=HEALTH_TIMEOUT_SECONDS) as reply:
+                data = json.loads(reply.read(10_000))
+        except (OSError, ValueError):
+            return None
+        return _valid_version(data.get("version")) if isinstance(data, dict) else None
 
     def respond(self, message: str, model: str, system_prompt: str | None = None) -> BotResponse:
         body: dict[str, Any] = {"message": message, "model": model}
@@ -195,17 +223,24 @@ class HttpAdapter:
             detail = ""
         hint = (
             " (start the bot with --allow-prompt-override to test prompt changes)"
-            if exc.code == 403
+            if exc.code == 403 and "system_prompt" in detail
             else ""
         )
         return f"bot returned HTTP {exc.code}: {detail}{hint}"
 
 
 class CachedAdapter:
-    """On-disk cache keyed by (namespace, bot, model, system prompt, message). Reruns are free."""
+    """On-disk cache keyed by (namespace, bot, bot version, model, system prompt, message).
 
-    def __init__(self, inner: BotAdapter, cache_dir: Path, namespace: str = "") -> None:
+    The version must change whenever the bot changes, otherwise a regression run would replay
+    answers from before the change. ``make_adapter`` does not cache a bot that reports none.
+    """
+
+    def __init__(
+        self, inner: BotAdapter, cache_dir: Path, namespace: str = "", version: str = ""
+    ) -> None:
         self.name = inner.name
+        self._version = version
         self._inner = inner
         self._namespace = namespace
         self._dir = Path(cache_dir)
@@ -213,7 +248,7 @@ class CachedAdapter:
 
     def _path(self, message: str, model: str, system_prompt: str | None) -> Path:
         key = json.dumps(
-            ["bot", self._namespace, self.name, model, system_prompt or "", message],
+            ["bot", self._namespace, self.name, self._version, model, system_prompt, message],
             ensure_ascii=False,
         )
         return self._dir / (hashlib.sha256(key.encode("utf-8")).hexdigest() + ".json")
@@ -257,6 +292,16 @@ def make_adapter(
         adapter = HttpAdapter(spec, allow_remote=allow_remote)
     else:
         raise BotError(f"Unknown bot spec {spec!r}; use 'python:module:function' or an http(s) URL")
+    version = adapter.version() if cache_dir else None
     if budget is not None:
         adapter = BudgetedAdapter(adapter, budget)  # inside the cache: only real calls count
-    return CachedAdapter(adapter, cache_dir, namespace) if cache_dir else adapter
+    if not cache_dir:
+        return adapter
+    if version is None:
+        print(
+            f"Note: {spec} reports no version, so its answers are not cached; "
+            "reruns call the bot again.",
+            file=sys.stderr,
+        )
+        return adapter
+    return CachedAdapter(adapter, cache_dir, namespace, version)
