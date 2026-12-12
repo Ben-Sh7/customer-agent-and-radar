@@ -11,18 +11,22 @@ permissions:
 jobs:
   test:
     runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: ${{ matrix.project }}
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
         python: ["3.11", "3.13"]
+        project: [model-upgrade-radar, support-agent]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
           cache: pip
-          cache-dependency-path: constraints.txt
+          cache-dependency-path: ${{ matrix.project }}/constraints.txt
       - run: python -m pip install -c constraints.txt -e ".[dev,live]"
       - run: ruff check .
       - run: ruff format --check .

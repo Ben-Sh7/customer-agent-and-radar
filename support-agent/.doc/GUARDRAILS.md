@@ -48,6 +48,6 @@ Source of truth for what protects the bot and the agent workflow. See `.claude/r
 - Prompt injection through the customer's message is only partly mitigated: the *actions* are guarded in code, the *wording of the reply* is not.
 - No personal data scrubbing: the customer's message and retrieved text go to the LLM provider as-is. Do not use real customer data.
 - The HTTP server has no authentication or per-client rate limit; only the process-wide call budget limits spend. It uses the standard library server, which is fine locally and not for production.
-- Not yet run against a real LLM; tool-use behavior with the Anthropic API is untested.
+- Run against a real model only on small sets of questions; the quality and safety of its answers have not been evaluated systematically.
 - The agent loop uses Anthropic's message format directly, so another provider needs an adapter in `llm.py`.
 - The Stop hook was tested only on synthetic transcripts (same caveat as in the Radar project).

@@ -76,7 +76,7 @@ Every command takes `--max-calls`, a hard cap on real API calls (cache hits are 
 
 ## Testing a real bot (tools and RAG)
 
-The radar can also test a real bot, such as the companion project `support-agent` (a technical-support bot that retrieves from a chunked knowledge base in a vector database and calls tools). It sends the same inputs to the bot once per model, records the reply **and the tool calls**, and compares both.
+The radar can also test a real bot, such as the companion project [`support-agent`](../support-agent) (a technical-support bot that retrieves from a chunked knowledge base in a vector database and calls tools). It sends the same inputs to the bot once per model, records the reply **and the tool calls**, and compares both.
 
 Setup, once. Put the two project folders side by side, then in the radar's environment:
 
@@ -174,7 +174,7 @@ More in [`.doc/DECISIONS.md`](.doc/DECISIONS.md) and [`.doc/GUARDRAILS.md`](.doc
 - Clustering is single-link on word overlap: it can chain unrelated groups and cannot match synonyms ("declines" vs "refuses").
 - The judge is an LLM, so it is itself noisy; the control seed is the measure of how much.
 - Only a few dozen hand-written or generated inputs per app so far, far fewer than a production suite.
-- **Two ways to test, with different limits.** In model mode an app is a system prompt plus inputs and the tool calls the model directly, so it cannot see tools, retrieval (RAG) or application code. In bot mode the inputs go to a real bot through an adapter, and tool calls and retrieved articles are recorded and compared. Bot mode has so far been exercised only against a simulated bot and against the real `support-agent` (the companion project) driven by a scripted model, never with a real LLM. `--verify` is not supported in bot mode yet.
+- **Two ways to test, with different limits.** In model mode an app is a system prompt plus inputs and the tool calls the model directly, so it cannot see tools, retrieval (RAG) or application code. In bot mode the inputs go to a real bot through an adapter, and tool calls and retrieved articles are recorded and compared. Bot mode has been run with a real model on one bot only. `--verify` is not supported in bot mode yet.
 - Anthropic is the only provider implemented.
 
 ## Project layout

@@ -49,7 +49,7 @@ Start with `support-agent serve --port 8000`. A `system_prompt` is only accepted
 - Every request runs on a fresh fake store, so results do not depend on request order.
 
 ## Status
-The Radar side is built (`radar/adapters.py`, `examples/nimbus_support`). Checked once end to end with this bot's real index and embeddings, a scripted LLM, and both adapters: identical payloads over Python and HTTP, a skipped search flagged, a reworded search query not flagged. Not yet run with a real LLM.
+The Radar side is built (`radar/adapters.py`, `examples/nimbus_support`). Checked once end to end with this bot's real index and embeddings, a scripted LLM, and both adapters: identical payloads over Python and HTTP, a skipped search flagged, a reworded search query not flagged. Also run with a real model on `nimbus_support` (2026-12-12).
 
 The Radar's `nimbus_support/prompt.txt` is a snapshot of `support-agent prompt`; regenerate it whenever `prompt.py` changes.
 
