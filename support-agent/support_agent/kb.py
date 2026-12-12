@@ -272,6 +272,16 @@ class KnowledgeBase:
     def count(self) -> int:
         return self._collection.count()
 
+    def fingerprint(self) -> str:
+        """Changes when the indexed text, the embedder or its relevance threshold changes."""
+        stored = self._collection.get(include=["documents"])
+        digest = hashlib.sha256()
+        threshold = getattr(self._embedder, "default_max_distance", None)
+        digest.update(f"{type(self._embedder).__name__}:{threshold}".encode())
+        for chunk_id, text in sorted(zip(stored["ids"], stored["documents"], strict=True)):
+            digest.update(f"\0{chunk_id}\0{text}".encode())
+        return digest.hexdigest()
+
     def ingest(self, chunks: list[Chunk]) -> int:
         """Replace the stored chunks of every document in ``chunks``. Safe to run repeatedly:
         old chunks of a document are removed first, so edited documents leave no stale text."""

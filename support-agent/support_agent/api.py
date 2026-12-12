@@ -18,6 +18,7 @@ from support_agent.agent import AgentResult, run_agent
 from support_agent.kb import KnowledgeBase, make_embedder
 from support_agent.llm import LLM, AnthropicLLM, Budget, BudgetedLLM
 from support_agent.prompt import SYSTEM_PROMPT
+from support_agent.version import fingerprint
 
 DEFAULT_MODEL = "claude-haiku-5-5"
 DEFAULT_KB_DB = ".kb_db"
@@ -51,6 +52,11 @@ def _default_kb() -> KnowledgeBase:
     if kb.count() == 0:
         raise RuntimeError("The knowledge base is empty. Run: support-agent ingest")
     return kb
+
+
+def bot_version() -> str:
+    """Fingerprint of the bot that ``respond`` would run (the Radar's cache key uses it)."""
+    return fingerprint(_default_kb())
 
 
 def respond(

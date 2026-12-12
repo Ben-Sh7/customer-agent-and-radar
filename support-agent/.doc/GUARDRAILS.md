@@ -20,16 +20,18 @@ Source of truth for what protects the bot and the agent workflow. See `.claude/r
 | State leaking between requests | Fresh fake store per request | `agent.py`, `store.py` |
 | Abusive or malformed HTTP requests | Localhost bind by default, body size cap, message length cap, model-name regex, JSON validation | `server.py` |
 | Internal details exposed | Unexpected errors return a generic 500 | `server.py` |
+| A web page in the user's browser driving the local server (spending LLM calls, overriding the prompt) | Requests with an `Origin` header are refused, POST requires `application/json`, and on a loopback bind the `Host` must be a loopback name (stops DNS rebinding) | `server.py`, `tests/test_server.py` |
 | Callers rewriting the system prompt | `system_prompt` is rejected (403) unless the server started with `--allow-prompt-override` | `server.py` |
 | Secrets and local data | API key only from environment; `.env*`, `.kb_db/` and `.venv/` ignored by git; `.env` blocked by an edit hook | `.gitignore`, `.claude/hooks/protect_files.py` |
 
 ## Agent workflow
 | Risk | Guardrail | Where |
 |---|---|---|
-| Editing secret files | PreToolUse hook blocks `.env`, `.env.*` | `.claude/hooks/protect_files.py` |
+| Editing secret files | PreToolUse hook blocks `.env`, `.env.*` in any letter case | `.claude/hooks/protect_files.py` |
 | Skipping the guardrails review | Stop hook blocks finishing once when project files were edited and there is no `Guardrails review:` line | `.claude/hooks/guardrails_review.py` |
 
 ## Known gaps
+- The bot version fingerprint covers this package's code and the indexed text, not library versions.
 - **No real authentication.** The customer's identity is "whoever types a matching email". Acceptable for a fake registry and a demo; a real system needs authenticated sessions.
 - **Retrieval quality is only lightly measured.** 10 of 12 held-out questions got the right top article; the relevance threshold (0.62) was chosen from 13 queries and cuts at least one legitimate paraphrase while only just excluding a near-miss off-topic query. Dense retrieval is weak on bare error codes. See `.doc/RAG.md`.
 - **The embedding model is downloaded from the internet on first use** (about 80 MB, by Chroma, into `~/.cache/chroma`) with no checksum verification on our side.

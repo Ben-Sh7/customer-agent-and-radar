@@ -64,7 +64,8 @@ def test_default_model_is_used_when_none_given(start):
 def test_health_and_unknown_paths(start):
     base = start(ScriptedLLM([]))
     with urllib.request.urlopen(base + "/health") as resp:
-        assert json.loads(resp.read()) == {"ok": True}
+        health = json.loads(resp.read())
+        assert health["ok"] is True and health["version"]
     with pytest.raises(urllib.error.HTTPError) as err:
         urllib.request.urlopen(base + "/nope")
     assert err.value.code == 404
@@ -117,3 +118,31 @@ def test_internal_errors_do_not_leak_details(start):
 
     status, body = post(start(Broken()), {"message": "hi"})
     assert status == 500 and body == {"error": "internal error"}
+
+
+@pytest.mark.parametrize(
+    ("headers", "status"),
+    [
+        ({"Content-Type": "text/plain"}, 415),  # a "simple" cross-site POST, no preflight
+        ({}, 415),  # urllib then sends a form content type
+        ({"Content-Type": "application/json", "Origin": "https://evil.example"}, 403),
+        ({"Content-Type": "application/json", "Host": "evil.example"}, 403),  # DNS rebinding
+    ],
+)
+def test_requests_a_web_page_could_make_are_refused_before_the_llm(start, headers, status):
+    llm = ScriptedLLM([])
+    base = start(llm, allow_prompt_override=True)
+    body = json.dumps({"message": "hi", "system_prompt": "attacker"}).encode()
+    request = urllib.request.Request(base + "/chat", data=body, headers=headers)
+    with pytest.raises(urllib.error.HTTPError) as err:
+        urllib.request.urlopen(request)
+    assert err.value.code == status and llm.requests == []
+
+
+def test_health_refuses_a_foreign_host(start):
+    request = urllib.request.Request(
+        start(ScriptedLLM([])) + "/health", headers={"Host": "evil.example"}
+    )
+    with pytest.raises(urllib.error.HTTPError) as err:
+        urllib.request.urlopen(request)
+    assert err.value.code == 403

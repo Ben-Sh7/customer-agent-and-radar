@@ -33,6 +33,7 @@ def test_respond_and_http_return_identical_payloads(kb):
         req = urllib.request.Request(
             f"http://127.0.0.1:{server.server_port}/chat",
             data=json.dumps({"message": "where is NR1-1001?"}).encode(),
+            headers={"Content-Type": "application/json"},
         )
         with urllib.request.urlopen(req) as resp:
             over_http = json.loads(resp.read())

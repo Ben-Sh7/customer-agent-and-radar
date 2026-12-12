@@ -37,6 +37,8 @@ Needs the bot installed in the Radar's environment (`pip install -e ../support-a
 POST /chat   {"message": "...", "model": "optional", "system_prompt": "optional"}
 GET  /health
 ```
+A POST must send `Content-Type: application/json` and no `Origin` header, and on a loopback bind the `Host` must be a loopback name; anything else is refused (403 or 415). `GET /health` returns `{"ok": true, "version": "..."}`.
+
 Start with `support-agent serve --port 8000`. A `system_prompt` is only accepted if the server was started with `--allow-prompt-override`; leave that off unless it is a local Radar run.
 
 ## What the Radar is expected to do
@@ -50,6 +52,9 @@ Start with `support-agent serve --port 8000`. A `system_prompt` is only accepted
 The Radar side is built (`radar/adapters.py`, `examples/nimbus_support`). Checked once end to end with this bot's real index and embeddings, a scripted LLM, and both adapters: identical payloads over Python and HTTP, a skipped search flagged, a reworded search query not flagged. Not yet run with a real LLM.
 
 The Radar's `nimbus_support/prompt.txt` is a snapshot of `support-agent prompt`; regenerate it whenever `prompt.py` changes.
+
+## Bot version
+`bot_version()` (Python) and `version` in `/health` (HTTP) are a fingerprint of the bot's code and indexed knowledge base. The Radar puts it in its cache key, so a changed bot is called again. A bot that reports no version is not cached. Library versions (the Anthropic SDK, Chroma) are not part of the fingerprint.
 
 ## Stability
 Changing this structure breaks the Radar. Change it only together with the Radar's adapter and its tests.

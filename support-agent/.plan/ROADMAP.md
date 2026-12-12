@@ -12,7 +12,7 @@
 - [x] `search_knowledge_base` tool with relevance threshold, truncation and data-not-instructions framing
 - [x] Poisoned-article injection test, warranty doc/code consistency test
 - [x] Retrieval measured with the real embedder on 12 held-out questions: 10/12 (see `.doc/RAG.md`)
-- 58 tests pass offline.
+- 71 tests pass offline.
 
 ## Stage 1: first real LLM run (needs ANTHROPIC_API_KEY)
 - [ ] `pip install -e ".[live]"`, `support-agent ingest`, then `support-agent chat "My router light is blinking amber"`

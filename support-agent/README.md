@@ -1,8 +1,8 @@
 # Support Agent
 
-A **technical-support bot with RAG** for a fictional smart-home product line (Nimbus Home: router, camera, plug). It answers from a chunked knowledge base stored in a **Chroma vector database**, looks up customers' devices, requests warranty replacements, and escalates to a human. It is project 1 of 2: [Model Upgrade Radar](../model-upgrade-radar) is project 2, and tests this bot by running the same questions on different models and comparing what the bot said, **which articles it retrieved and which tools it called**.
+A **technical-support bot with RAG** for a fictional smart-home product line (Nimbus Home: router, camera, plug). It answers from a chunked knowledge base stored in a **Chroma vector database**, looks up customers' devices, requests warranty replacements, and escalates to a human. It is project 1 of 2: Model Upgrade Radar (`model-upgrade-radar`) is project 2, and tests this bot by running the same questions on different models and comparing what the bot said, **which articles it retrieved and which tools it called**.
 
-> **Status: working prototype, not yet run against a real LLM.** 58 tests pass offline with a scripted model. The retrieval part was measured with a real embedding model (see [Measured](#measured)); the LLM part needs an API key.
+> **Status: working prototype, not yet run against a real LLM.** 71 tests pass offline with a scripted model. The retrieval part was measured with a real embedding model (see [Measured](#measured)); the LLM part needs an API key.
 
 ## How it works
 ```

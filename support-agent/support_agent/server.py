@@ -4,6 +4,12 @@ POST /chat  {"message": "...", "model": "optional", "system_prompt": "optional, 
          -> {"reply": "...", "tool_calls": [{"name", "arguments", "result", "is_error"}],
              "steps": n, "stopped": "done"|"step_limit"}
 
+GET /health -> {"ok": true, "version": "<fingerprint of code and knowledge base>"}
+
+Requests from web pages are refused: anything with an Origin header gets 403, a POST must be
+Content-Type: application/json, and on a loopback bind the Host header must name this machine
+(which stops DNS rebinding).
+
 Safety defaults: binds to localhost, bounded request size, model name validated, errors never
 leak internals, and the system prompt can only be overridden when the server was started with
 allow_prompt_override=True (the Radar needs it for prompt-change tests; do not expose it).
@@ -15,14 +21,17 @@ import json
 import re
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
+from urllib.parse import urlsplit
 
 from support_agent.agent import MAX_MESSAGE_CHARS, run_agent
 from support_agent.api import to_payload
 from support_agent.kb import KnowledgeBase
 from support_agent.llm import LLM, BudgetExceeded
+from support_agent.version import fingerprint
 
 MAX_BODY_BYTES = 16_000
 MAX_PROMPT_CHARS = 8_000
+LOOPBACK_NAMES = frozenset({"127.0.0.1", "localhost", "::1"})
 MODEL_PATTERN = re.compile(r"^[A-Za-z0-9._:-]{1,80}$")
 
 
@@ -56,9 +65,24 @@ class _Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _browser_rejection(self) -> str | None:
+        """Why this request looks like it was made by a web page, or None."""
+        if self.headers.get("Origin") is not None:
+            return "browser requests are not allowed"
+        if self.server.server_address[0] in LOOPBACK_NAMES:
+            try:
+                host = urlsplit(f"//{self.headers.get('Host', '')}").hostname
+            except ValueError:
+                host = None
+            if host not in LOOPBACK_NAMES:
+                return "invalid Host header"
+        return None
+
     def do_GET(self) -> None:
-        if self.path == "/health":
-            self._send(200, {"ok": True})
+        if rejection := self._browser_rejection():
+            self._send(403, {"error": rejection})
+        elif self.path == "/health":
+            self._send(200, {"ok": True, "version": fingerprint(self.server.kb)})
         else:
             self._send(404, {"error": "not found"})
 
@@ -76,8 +100,15 @@ class _Handler(BaseHTTPRequestHandler):
         if length > MAX_BODY_BYTES:
             self._send(413, {"error": "request too large"})
             return
+        body = self.rfile.read(length)  # read first so the client receives the error reply
+        if rejection := self._browser_rejection():
+            self._send(403, {"error": rejection})
+            return
+        if self.headers.get_content_type() != "application/json":
+            self._send(415, {"error": "Content-Type must be application/json"})
+            return
         try:
-            data = json.loads(self.rfile.read(length))
+            data = json.loads(body)
         except (json.JSONDecodeError, UnicodeDecodeError):
             self._send(400, {"error": "invalid JSON"})
             return
