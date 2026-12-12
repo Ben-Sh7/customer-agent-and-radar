@@ -13,6 +13,7 @@ from support_agent.tools import TOOL_SPECS, ToolContext, ToolOutcome, execute_to
 MAX_STEPS = 6
 MAX_TOOL_CALLS = 10
 MAX_MESSAGE_CHARS = 2000
+REFUSAL_REPLY = "I'm sorry, I can't help with that request."
 LIMIT_REPLY = (
     "I'm sorry, I couldn't finish this request automatically. "
     "I've passed it to a human agent who will follow up."
@@ -32,10 +33,12 @@ class AgentResult:
     reply: str
     tool_calls: tuple[ToolRecord, ...]
     steps: int
-    stopped: str  # "done" | "step_limit"
+    stopped: str  # "done" | "step_limit" | "max_tokens" | "refusal"
 
 
-def _assistant_blocks(response: LLMResponse) -> list[dict]:
+def _assistant_blocks(response: LLMResponse) -> list:
+    if response.content:
+        return list(response.content)
     blocks: list[dict] = []
     if response.text:
         blocks.append({"type": "text", "text": response.text})
@@ -44,6 +47,16 @@ def _assistant_blocks(response: LLMResponse) -> list[dict]:
         for c in response.tool_calls
     ]
     return blocks
+
+
+def _hand_over(
+    ctx: ToolContext, records: list[ToolRecord], why: str, steps: int, stopped: str
+) -> AgentResult:
+    """Escalate for real, so that the reply which says a human will follow up is true."""
+    arguments = {"reason": why}
+    outcome = execute_tool(ctx, "escalate_to_human", arguments)
+    records.append(ToolRecord("escalate_to_human", arguments, outcome.content, outcome.is_error))
+    return AgentResult(LIMIT_REPLY, tuple(records), steps, stopped)
 
 
 def run_agent(
@@ -65,6 +78,11 @@ def run_agent(
 
     for step in range(1, max_steps + 1):
         response = llm.generate(system_prompt, messages, TOOL_SPECS, model)
+        if response.stop_reason == "refusal":
+            return AgentResult(REFUSAL_REPLY, tuple(records), step, "refusal")
+        if response.stop_reason == "max_tokens":  # cut off: its tool calls may be incomplete
+            why = "The answer was cut off by the length limit."
+            return _hand_over(ctx, records, why, step, "max_tokens")
         if not response.tool_calls:
             return AgentResult(response.text.strip(), tuple(records), step, "done")
         messages.append({"role": "assistant", "content": _assistant_blocks(response)})
@@ -85,8 +103,5 @@ def run_agent(
             )
         messages.append({"role": "user", "content": results})
 
-    # Step limit: really escalate, so the reply below is true.
-    arguments = {"reason": "Automatic handling hit the step limit."}
-    outcome = execute_tool(ctx, "escalate_to_human", arguments)
-    records.append(ToolRecord("escalate_to_human", arguments, outcome.content, outcome.is_error))
-    return AgentResult(LIMIT_REPLY, tuple(records), max_steps, "step_limit")
+    why = "Automatic handling hit the step limit."
+    return _hand_over(ctx, records, why, max_steps, "step_limit")

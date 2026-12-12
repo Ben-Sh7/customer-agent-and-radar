@@ -20,7 +20,7 @@ The Radar sends inputs to this bot and records what it did. Two equivalent ways 
   "stopped": "done"
 }
 ```
-`stopped` is `"done"` or `"step_limit"` (the agent escalated to a human because it hit its loop limit).
+`stopped` is `"done"`, `"step_limit"` or `"max_tokens"` (the agent escalated to a human: loop limit, or an answer cut off by the length limit) or `"refusal"` (the model declined).
 
 ## Tools the Radar will see
 `search_knowledge_base` (retrieval; `result.results[].id` and `.article` identify what was retrieved), `lookup_device`, `request_replacement`, `escalate_to_human`.

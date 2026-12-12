@@ -16,6 +16,7 @@ Source of truth for what protects the bot and the agent workflow. See `.claude/r
 | Malformed or invented tool calls from the model | Unknown names, non-object arguments, missing, non-string or over-long arguments are rejected and returned to the model as errors | `tools.py` (`execute_tool`) |
 | Endless tool loop | `MAX_STEPS` and `MAX_TOOL_CALLS`; on the step limit the agent really escalates before telling the customer a human will follow up | `agent.py` |
 | Claiming an action that did not happen | Step-limit reply is sent only after a real escalation record; the prompt also forbids it (prompt-only part is a known gap) | `agent.py`, `prompt.py` |
+| Running tool calls from a cut-off or refused answer | `max_tokens` and `refusal` stop reasons are checked before any tool runs; a cut-off answer escalates instead | `agent.py`, `tests/test_anthropic.py` |
 | Runaway spend | Hard cap on real LLM calls per process (`--max-calls`, `SUPPORT_AGENT_MAX_CALLS`), HTTP 429 when reached | `llm.py` (`Budget`) |
 | State leaking between requests | Fresh fake store per request | `agent.py`, `store.py` |
 | Abusive or malformed HTTP requests | Localhost bind by default, body size cap, message length cap, model-name regex, JSON validation | `server.py` |
@@ -31,6 +32,7 @@ Source of truth for what protects the bot and the agent workflow. See `.claude/r
 | Skipping the guardrails review | Stop hook blocks finishing once when project files were edited and there is no `Guardrails review:` line | `.claude/hooks/guardrails_review.py` |
 
 ## Known gaps
+- The Anthropic SDK path is tested against a local fake of the Messages API, not the real service.
 - Staying in scope (refusing questions about other companies or topics) is a prompt rule only. Retrieval can still return a look-alike article, and it has not been tested with a real model.
 - CI (`.github/workflows/ci.yml`, read-only token) has not run yet: it starts only once the repository is on GitHub. Actions are pinned by major version tag, not by commit hash, and pinned dependencies are not hash-locked or scanned for vulnerabilities.
 - The bot version fingerprint covers this package's code and the indexed text, not library versions.

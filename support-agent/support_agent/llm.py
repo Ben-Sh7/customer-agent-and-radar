@@ -10,6 +10,10 @@ import threading
 from dataclasses import dataclass
 from typing import Any, Protocol
 
+# Current models think before answering and thinking counts against this cap, so it must be
+# generous. It is only a ceiling: cost follows the tokens actually produced.
+MAX_OUTPUT_TOKENS = 16_000
+
 
 @dataclass(frozen=True)
 class ToolCall:
@@ -22,6 +26,10 @@ class ToolCall:
 class LLMResponse:
     text: str
     tool_calls: tuple[ToolCall, ...] = ()
+    stop_reason: str = "end_turn"
+    # The provider's own content blocks, thinking included. They must be sent back unchanged
+    # in the next step of a tool loop; rebuilding them from text and tool calls loses some.
+    content: tuple[Any, ...] = ()
 
 
 class LLM(Protocol):
@@ -53,7 +61,9 @@ class ScriptedLLM:
 class AnthropicLLM:
     """Anthropic Messages API with tool use. Reads ANTHROPIC_API_KEY from the environment."""
 
-    def __init__(self, max_tokens: int = 1024, timeout: float = 60.0, max_retries: int = 3):
+    def __init__(
+        self, max_tokens: int = MAX_OUTPUT_TOKENS, timeout: float = 120.0, max_retries: int = 3
+    ):
         try:
             import anthropic
         except ImportError as exc:
@@ -75,7 +85,7 @@ class AnthropicLLM:
         calls = tuple(
             ToolCall(b.id, b.name, dict(b.input)) for b in response.content if b.type == "tool_use"
         )
-        return LLMResponse(text, calls)
+        return LLMResponse(text, calls, response.stop_reason or "end_turn", tuple(response.content))
 
 
 class BudgetExceeded(RuntimeError):
