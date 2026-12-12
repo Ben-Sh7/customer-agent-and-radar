@@ -28,6 +28,10 @@ inputs + prompt ─► run on OLD and NEW ─► compare ─► cluster ─► v
 
 ### Example report
 
+![A real report: a planted regression, found and explained](../docs/radar-report.png)
+
+The screenshot is from a real run with a planted regression. The text sample below shows the Markdown form.
+
 This output was produced by the code in this repo from a **simulated** model (the one used in the tests), not from a real model run:
 
 ```markdown

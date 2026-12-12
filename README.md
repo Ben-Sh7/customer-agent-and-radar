@@ -15,9 +15,25 @@ customer question ──► support-agent ──► searches articles, checks th
                    model-upgrade-radar ──► what changed, and should you ship it?
 ```
 
-![The chat page, in demo mode](docs/chat.png)
+## Screenshots
 
-*The chat page in demo mode: no model, it quotes the closest article.*
+### The radar's report, from a real run
+A regression was planted on purpose (the new version is told never to look up the device). The radar found it, explains it in one sentence and shows the old and new answers side by side, with the tools each one called.
+
+![Radar report: a no-go decision, the pattern it found, and old and new answers side by side](docs/radar-report.png)
+
+### The support bot's chat page
+A real conversation with `claude-haiku-5-5`. The bot checks the device, asks the customer to confirm, and only then requests the replacement. The labels show what it actually did:
+
+![A warranty replacement over several messages, with labels for each action](docs/chat-replacement.png)
+
+An answer grounded in the knowledge base:
+
+![A conversation, with the help articles behind the answer](docs/chat.png)
+
+<img src="docs/chat-start.png" alt="Start screen with suggested questions" width="60%"> <img src="docs/chat-mobile.png" alt="Phone width in dark mode, demo mode" width="28%">
+
+*The phone view is in demo mode: no model, the bot only quotes the closest help article.*
 
 ## Results
 

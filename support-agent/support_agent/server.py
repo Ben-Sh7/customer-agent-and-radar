@@ -10,8 +10,8 @@ Requests from web pages are refused: anything with an Origin header gets 403, a 
 Content-Type: application/json, and on a loopback bind the Host header must name this machine
 (which stops DNS rebinding).
 
-UI mode (`support-agent ui`) also serves the chat page at / and accepts "history" (earlier turns
-as [{"role": "user"|"assistant", "text": ...}]). Only that mode accepts an Origin header, and only
+UI mode (`support-agent ui`) also serves the chat page at / and keeps each conversation on the
+server: a reply carries "session", and sending it back continues that conversation. Only that mode accepts an Origin header, and only
 the server's own; it refuses to bind to anything but this machine.
 
 Safety defaults: binds to localhost, bounded request size, model name validated, errors never
@@ -21,6 +21,7 @@ allow_prompt_override=True (the Radar needs it for prompt-change tests; do not e
 
 from __future__ import annotations
 
+import copy
 import json
 import re
 import sys
@@ -33,14 +34,12 @@ from support_agent.agent import MAX_MESSAGE_CHARS, run_agent
 from support_agent.api import to_payload
 from support_agent.kb import KnowledgeBase
 from support_agent.llm import LLM, BudgetExceeded
+from support_agent.sessions import MAX_TURNS, Conversation, Conversations
 from support_agent.version import fingerprint
 
 MAX_BODY_BYTES = 16_000
 MAX_PROMPT_CHARS = 8_000
 LOOPBACK_NAMES = frozenset({"127.0.0.1", "localhost", "::1"})
-MAX_UI_BODY_BYTES = 64_000  # room for the conversation history
-MAX_HISTORY_ITEMS = 12
-MAX_HISTORY_CHARS = 4_000
 WEB_DIR = Path(__file__).parent / "web"
 # A fixed list: the request path is never turned into a file path.
 STATIC = {
@@ -56,6 +55,7 @@ PAGE_HEADERS = {
     "Referrer-Policy": "no-referrer",
     "Cache-Control": "no-store",
 }
+SESSION_PATTERN = re.compile(r"[A-Za-z0-9_-]{10,64}")
 MODEL_PATTERN = re.compile(r"^[A-Za-z0-9._:-]{1,80}$")
 
 
@@ -73,6 +73,7 @@ class AgentServer(ThreadingHTTPServer):
             raise ValueError("The chat UI has no login, so it only runs on this machine")
         super().__init__(address, _Handler)
         self.ui = ui
+        self.conversations = Conversations()
         self.llm = llm
         self.default_model = default_model
         self.allow_prompt_override = allow_prompt_override
@@ -139,7 +140,7 @@ class _Handler(BaseHTTPRequestHandler):
         if length <= 0:
             self._send(400, {"error": "empty body"})
             return
-        if length > (MAX_UI_BODY_BYTES if self.server.ui else MAX_BODY_BYTES):
+        if length > MAX_BODY_BYTES:
             self._send(413, {"error": "request too large"})
             return
         body = self.rfile.read(length)  # read first so the client receives the error reply
@@ -162,18 +163,43 @@ class _Handler(BaseHTTPRequestHandler):
         kwargs: dict[str, Any] = {"model": params["model"]}
         if params["system_prompt"] is not None:
             kwargs["system_prompt"] = params["system_prompt"]
-        kwargs["history"] = params["history"]
-        try:
-            result = run_agent(params["message"], self.server.llm, kb=self.server.kb, **kwargs)
-        except BudgetExceeded:
-            self._send(429, {"error": "LLM call budget reached"})
-            return
-        except Exception as exc:  # noqa: BLE001  never leak internals to the caller
-            # ...but tell the person running the server what happened.
-            print(f"chat failed: {type(exc).__name__}: {str(exc)[:300]}", file=sys.stderr)
-            self._send(500, {"error": "internal error"})
-            return
-        self._send(200, to_payload(result))
+        key = params["session"]
+        if key is None:
+            conversation = Conversation()
+        else:
+            found = self.server.conversations.get(key)
+            if found is None:
+                self._send(410, {"error": "this conversation is gone; start a new chat"})
+                return
+            conversation = found
+        with conversation.lock:  # one message of a conversation at a time
+            if conversation.turns >= MAX_TURNS:
+                self._send(409, {"error": "this conversation is full; start a new chat"})
+                return
+            # Work on a copy: a failed turn must leave no half-done actions behind.
+            store = copy.deepcopy(conversation.store)
+            if self.server.ui:
+                kwargs.update(history=conversation.messages, store=store)
+            try:
+                result = run_agent(params["message"], self.server.llm, kb=self.server.kb, **kwargs)
+            except BudgetExceeded:
+                self._send(429, {"error": "LLM call budget reached"})
+                return
+            except Exception as exc:  # noqa: BLE001  never leak internals to the caller
+                # ...but tell the person running the server what happened.
+                print(f"chat failed: {type(exc).__name__}: {str(exc)[:300]}", file=sys.stderr)
+                self._send(500, {"error": "internal error"})
+                return
+            conversation.store = store
+            conversation.messages.extend(result.messages)
+            conversation.turns += 1
+        payload = to_payload(result)
+        if self.server.ui:
+            for call in result.tool_calls:
+                if call.is_error:
+                    print(f"tool error: {call.name}: {call.result[:200]}", file=sys.stderr)
+            payload["session"] = key or self.server.conversations.add(conversation)
+        self._send(200, payload)
 
     def _validate(self, data: Any) -> tuple[tuple[int, str] | None, dict]:
         if not isinstance(data, dict):
@@ -190,34 +216,20 @@ class _Handler(BaseHTTPRequestHandler):
                 return (403, "system_prompt override is disabled"), {}
             if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > MAX_PROMPT_CHARS:
                 return (400, "invalid system_prompt"), {}
-        history = data.get("history", [])
-        if history and not self.server.ui:
-            return (400, "history is only accepted by the UI server"), {}
-        turns = self._turns(history)
-        if turns is None:
-            return (400, "invalid history"), {}
+        if "history" in data:
+            return (400, "history is not accepted; send the session instead"), {}
+        session = data.get("session")
+        if session is not None:
+            if not self.server.ui:
+                return (400, "sessions exist only in the UI server"), {}
+            if not isinstance(session, str) or not SESSION_PATTERN.fullmatch(session):
+                return (400, "invalid session"), {}
         return None, {
             "message": message,
             "model": model,
             "system_prompt": prompt,
-            "history": turns,
+            "session": session,
         }
-
-    @staticmethod
-    def _turns(history: Any) -> list[tuple[str, str]] | None:
-        """Validated (role, text) pairs: user and assistant alternating, or None if invalid."""
-        if not isinstance(history, list) or len(history) > MAX_HISTORY_ITEMS or len(history) % 2:
-            return None
-        turns = []
-        for index, item in enumerate(history):
-            role = ("user", "assistant")[index % 2]
-            if not isinstance(item, dict) or item.get("role") != role:
-                return None
-            text = item.get("text")
-            if not isinstance(text, str) or not text.strip() or len(text) > MAX_HISTORY_CHARS:
-                return None
-            turns.append((role, text))
-        return turns
 
 
 def make_server(

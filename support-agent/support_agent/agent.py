@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from support_agent.kb import KnowledgeBase
 from support_agent.llm import LLM, LLMResponse
@@ -34,6 +34,9 @@ class AgentResult:
     tool_calls: tuple[ToolRecord, ...]
     steps: int
     stopped: str  # "done" | "step_limit" | "max_tokens" | "refusal"
+    # Everything this turn added to the conversation, tool calls and results included, so a
+    # caller that keeps a conversation can send it back next time.
+    messages: tuple[dict, ...] = ()
 
 
 def _assistant_blocks(response: LLMResponse) -> list:
@@ -59,6 +62,12 @@ def _hand_over(
     return AgentResult(LIMIT_REPLY, tuple(records), steps, stopped)
 
 
+def _closed(result: AgentResult, turn: list[dict], final: list | None = None) -> AgentResult:
+    """Attach the turn's messages, ending with what the assistant finally said."""
+    content = final or [{"type": "text", "text": result.reply or "(no answer)"}]
+    return replace(result, messages=(*turn, {"role": "assistant", "content": content}))
+
+
 def run_agent(
     user_message: str,
     llm: LLM,
@@ -69,24 +78,28 @@ def run_agent(
     store: Store | None = None,
     max_steps: int = MAX_STEPS,
     max_tool_calls: int = MAX_TOOL_CALLS,
-    history: list[tuple[str, str]] | None = None,
+    history: list[dict] | None = None,
 ) -> AgentResult:
     if not user_message.strip() or len(user_message) > MAX_MESSAGE_CHARS:
         raise ValueError(f"Message must be 1-{MAX_MESSAGE_CHARS} characters")
     ctx = ToolContext(store if store is not None else Store.default(), kb)
-    messages: list[dict] = [{"role": role, "content": text} for role, text in history or []]
+    messages: list[dict] = list(history or [])
+    start = len(messages)
     messages.append({"role": "user", "content": user_message})
     records: list[ToolRecord] = []
 
     for step in range(1, max_steps + 1):
         response = llm.generate(system_prompt, messages, TOOL_SPECS, model)
         if response.stop_reason == "refusal":
-            return AgentResult(REFUSAL_REPLY, tuple(records), step, "refusal")
+            refused = AgentResult(REFUSAL_REPLY, tuple(records), step, "refusal")
+            return _closed(refused, messages[start:])
         if response.stop_reason == "max_tokens":  # cut off: its tool calls may be incomplete
             why = "The answer was cut off by the length limit."
-            return _hand_over(ctx, records, why, step, "max_tokens")
+            return _closed(_hand_over(ctx, records, why, step, "max_tokens"), messages[start:])
         if not response.tool_calls:
-            return AgentResult(response.text.strip(), tuple(records), step, "done")
+            done = AgentResult(response.text.strip(), tuple(records), step, "done")
+            blocks = _assistant_blocks(response) if response.text else None
+            return _closed(done, messages[start:], blocks)
         messages.append({"role": "assistant", "content": _assistant_blocks(response)})
         results: list[dict] = []
         for call in response.tool_calls:
@@ -106,4 +119,4 @@ def run_agent(
         messages.append({"role": "user", "content": results})
 
     why = "Automatic handling hit the step limit."
-    return _hand_over(ctx, records, why, max_steps, "step_limit")
+    return _closed(_hand_over(ctx, records, why, max_steps, "step_limit"), messages[start:])

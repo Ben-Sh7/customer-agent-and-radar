@@ -9,9 +9,7 @@ const input = document.getElementById("input");
 const send = document.getElementById("send");
 const welcome = document.getElementById("welcome");
 
-const MAX_PAIRS = 6;
-const MAX_HISTORY_CHARS = 4000;
-let history = [];
+let session = null; // the server keeps the conversation
 let conversation = 0; // bumped by "New chat" so a late answer is not added to the new one
 
 function el(tag, className, text) {
@@ -63,7 +61,7 @@ function formatted(text) {
 function details(toolCalls) {
   const sources = new Set();
   const badges = [];
-  for (const call of toolCalls) {
+  for (const [index, call] of toolCalls.entries()) {
     let result = {};
     try { result = JSON.parse(call.result); } catch { /* not JSON: nothing to show */ }
     if (call.name === "search_knowledge_base") {
@@ -71,7 +69,11 @@ function details(toolCalls) {
         sources.add(r.section ? `${r.article}: ${r.section}` : r.article);
       }
     } else if (call.is_error) {
-      badges.push(["warn", `${call.name.replaceAll("_", " ")}: not possible`]);
+      // A failed attempt that was then redone successfully is not news to the customer.
+      const redone = toolCalls.slice(index + 1).some((c) => c.name === call.name && !c.is_error);
+      if (!redone) {
+        badges.push(["warn", result.error || `${call.name.replaceAll("_", " ")}: not possible`]);
+      }
     } else if (call.name === "lookup_device") {
       badges.push(["", result.warranty_active ? "Device checked: in warranty" : "Device checked: warranty expired"]);
     } else if (call.name === "request_replacement") {
@@ -98,6 +100,7 @@ function details(toolCalls) {
 }
 
 function errorText(status) {
+  if (status === 409 || status === 410) return "This conversation ended. Press New chat to continue.";
   if (status === 429) return "The demo has reached its usage limit. Restart the server to continue.";
   if (status === 400 || status === 413) return "That message could not be sent. Try a shorter one or start a new chat.";
   return "Something went wrong. The server window shows the reason.";
@@ -116,12 +119,13 @@ async function ask(message) {
     const response = await fetch("/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message, history }),
+      body: JSON.stringify(session ? { message, session } : { message }),
     });
     const data = await response.json().catch(() => ({}));
     if (current !== conversation) return;
     typing.remove();
     if (!response.ok) {
+      if (response.status === 410) session = null;
       add(el("div", "msg error", errorText(response.status)));
       return;
     }
@@ -129,11 +133,7 @@ async function ask(message) {
     const answer = el("div", "msg bot");
     answer.append(formatted(reply), details(data.tool_calls || []));
     add(answer);
-    history.push(
-      { role: "user", text: message },
-      { role: "assistant", text: reply.slice(0, MAX_HISTORY_CHARS) },
-    );
-    history = history.slice(-2 * MAX_PAIRS);
+    session = data.session || null;
   } catch {
     if (current !== conversation) return;
     typing.remove();
@@ -172,7 +172,7 @@ document.querySelectorAll(".chip").forEach((chip) => {
 
 document.getElementById("reset").addEventListener("click", () => {
   conversation += 1;
-  history = [];
+  session = null;
   send.disabled = false;
   chat.replaceChildren(welcome);
   input.value = "";
