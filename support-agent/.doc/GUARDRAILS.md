@@ -31,6 +31,7 @@ Source of truth for what protects the bot and the agent workflow. See `.claude/r
 | Skipping the guardrails review | Stop hook blocks finishing once when project files were edited and there is no `Guardrails review:` line | `.claude/hooks/guardrails_review.py` |
 
 ## Known gaps
+- CI (`.github/workflows/ci.yml`, read-only token) has not run yet: it starts only once the repository is on GitHub. Actions are pinned by major version tag, not by commit hash, and pinned dependencies are not hash-locked or scanned for vulnerabilities.
 - The bot version fingerprint covers this package's code and the indexed text, not library versions.
 - **No real authentication.** The customer's identity is "whoever types a matching email". Acceptable for a fake registry and a demo; a real system needs authenticated sessions.
 - **Retrieval quality is only lightly measured.** 10 of 12 held-out questions got the right top article; the relevance threshold (0.62) was chosen from 13 queries and cuts at least one legitimate paraphrase while only just excluding a near-miss off-topic query. Dense retrieval is weak on bare error codes. See `.doc/RAG.md`.

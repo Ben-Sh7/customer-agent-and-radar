@@ -19,6 +19,8 @@ customer message ─► LLM ◄─► tools ─► search_knowledge_base ─► 
 - **Easy to swap the model**: it is a parameter of every request, because that is what the Radar changes.
 
 ## Run it
+
+For the exact versions this was tested with, add the constraints file: `pip install -c constraints.txt -e ".[dev]"`.
 ```bash
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
