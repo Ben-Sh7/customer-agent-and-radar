@@ -22,6 +22,9 @@ Source of truth for what protects the bot and the agent workflow. See `.claude/r
 | Abusive or malformed HTTP requests | Localhost bind by default, body size cap, message length cap, model-name regex, JSON validation | `server.py` |
 | Internal details exposed | Unexpected errors return a generic 500 | `server.py` |
 | A web page in the user's browser driving the local server (spending LLM calls, overriding the prompt) | Requests with an `Origin` header are refused, POST requires `application/json`, and on a loopback bind the `Host` must be a loopback name (stops DNS rebinding) | `server.py`, `tests/test_server.py` |
+| The chat page opening the API to other web pages | Only `support-agent ui` accepts an `Origin` header, and only its own; it binds to this machine only. `serve` still refuses every `Origin` | `server.py`, `tests/test_ui.py` |
+| Model or article text running as code in the browser | The page builds DOM nodes with `textContent` only; CSP allows only its own script and style; only three fixed files are served | `web/app.js`, `server.py`, `tests/test_ui.py` |
+| Oversized or forged conversation history | At most 12 alternating user/assistant text items, 4000 characters each; no tool or system content; business rules are still enforced in the tools | `server.py` |
 | Callers rewriting the system prompt | `system_prompt` is rejected (403) unless the server started with `--allow-prompt-override` | `server.py` |
 | Secrets and local data | API key only from environment; `.env*`, `.kb_db/` and `.venv/` ignored by git; `.env` blocked by an edit hook | `.gitignore`, `.claude/hooks/protect_files.py` |
 
@@ -32,6 +35,8 @@ Source of truth for what protects the bot and the agent workflow. See `.claude/r
 | Skipping the guardrails review | Stop hook blocks finishing once when project files were edited and there is no `Guardrails review:` line | `.claude/hooks/guardrails_review.py` |
 
 ## Known gaps
+- In the chat page the conversation history comes from the browser, so its user could forge earlier assistant turns. The tools still enforce every rule.
+- The device registry resets on every message, so the chat page does not remember a replacement it already requested.
 - The Anthropic SDK path is tested against a local fake of the Messages API, not the real service.
 - Staying in scope (refusing questions about other companies or topics) is a prompt rule only. Retrieval can still return a look-alike article, and it has not been tested with a real model.
 - CI (`.github/workflows/ci.yml`, read-only token) has not run yet: it starts only once the repository is on GitHub. Actions are pinned by major version tag, not by commit hash, and pinned dependencies are not hash-locked or scanned for vulnerabilities.

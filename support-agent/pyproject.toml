@@ -19,6 +19,9 @@ support-agent = "support_agent.cli:main"
 [tool.setuptools.packages.find]
 include = ["support_agent*"]
 
+[tool.setuptools.package-data]
+support_agent = ["web/*"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 

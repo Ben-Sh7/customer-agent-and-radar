@@ -18,6 +18,13 @@ customer message ─► LLM ◄─► tools ─► search_knowledge_base ─► 
 - **Deterministic and safe to run.** Every request gets a fresh fake store; nothing real can be touched.
 - **Easy to swap the model**: it is a parameter of every request, because that is what the Radar changes.
 
+## Chat in the browser
+```bash
+support-agent ui            # real model, needs ANTHROPIC_API_KEY
+support-agent ui --demo     # no model, no key, no cost: shows the UI and the retrieval
+```
+It opens a chat page on your own machine: conversation memory, suggested questions, the help articles behind each answer, and a label for every action (device check, replacement, hand-over to a person).
+
 ## Run it
 
 For the exact versions this was tested with, add the constraints file: `pip install -c constraints.txt -e ".[dev]"`.
@@ -53,5 +60,5 @@ Retrieval, with the real MiniLM embedder, over 421 chunks and 18 questions writt
 ## Limitations
 - Fake registry only; identity is "whoever types a matching email", not real authentication.
 - The knowledge base is 22 fictional articles written for this project; it is clean and consistent in a way real documentation is not. Retrieval is dense-only (no keyword search), which is weak on exact error codes.
-- Single-turn requests, one LLM provider (Anthropic), standard-library HTTP server for local use.
+- Single-turn API (only the chat page keeps a conversation, and its device registry still resets every message), one LLM provider (Anthropic), standard-library HTTP server for local use.
 - See [.doc/GUARDRAILS.md](.doc/GUARDRAILS.md) for every protection and the known gaps.

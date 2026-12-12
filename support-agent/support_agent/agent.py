@@ -69,11 +69,13 @@ def run_agent(
     store: Store | None = None,
     max_steps: int = MAX_STEPS,
     max_tool_calls: int = MAX_TOOL_CALLS,
+    history: list[tuple[str, str]] | None = None,
 ) -> AgentResult:
     if not user_message.strip() or len(user_message) > MAX_MESSAGE_CHARS:
         raise ValueError(f"Message must be 1-{MAX_MESSAGE_CHARS} characters")
     ctx = ToolContext(store if store is not None else Store.default(), kb)
-    messages: list[dict] = [{"role": "user", "content": user_message}]
+    messages: list[dict] = [{"role": role, "content": text} for role, text in history or []]
+    messages.append({"role": "user", "content": user_message})
     records: list[ToolRecord] = []
 
     for step in range(1, max_steps + 1):

@@ -5,9 +5,11 @@ from __future__ import annotations
 import argparse
 import os
 import sys
+import webbrowser
 from pathlib import Path
 
 from support_agent.agent import run_agent
+from support_agent.demo import DemoLLM
 from support_agent.kb import KnowledgeBase, load_chunks, make_embedder
 from support_agent.llm import AnthropicLLM, Budget, BudgetedLLM, BudgetExceeded
 from support_agent.prompt import SYSTEM_PROMPT
@@ -42,7 +44,7 @@ def build_parser() -> argparse.ArgumentParser:
     chunks.add_argument("--kb", type=Path, default=Path("knowledge_base"), help="markdown folder")
     chunks.add_argument("--full", action="store_true", help="print the full text of every chunk")
 
-    for name in ("chat", "serve"):
+    for name in ("chat", "serve", "ui"):
         p = sub.add_parser(name)
         p.add_argument("--model", default=DEFAULT_MODEL)
         _kb_args(p)
@@ -53,6 +55,10 @@ def build_parser() -> argparse.ArgumentParser:
             help="hard cap on real LLM calls for this process",
         )
     sub.choices["chat"].add_argument("message")
+    ui = sub.choices["ui"]
+    ui.add_argument("--port", type=int, default=8000)
+    ui.add_argument("--demo", action="store_true", help="no AI model: show the UI and retrieval")
+    ui.add_argument("--no-browser", action="store_true", help="do not open the browser")
     serve = sub.choices["serve"]
     serve.add_argument("--host", default="127.0.0.1")
     serve.add_argument("--port", type=int, default=8000)
@@ -105,6 +111,32 @@ def cmd_chunks(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_ui(args: argparse.Namespace, kb: KnowledgeBase) -> int:
+    if args.demo:
+        llm = DemoLLM()
+    else:
+        llm = BudgetedLLM(AnthropicLLM(), Budget(args.max_calls))
+        if not os.environ.get("ANTHROPIC_API_KEY"):
+            print("Note: ANTHROPIC_API_KEY is not set; answers will fail unless you are signed in.")
+    try:
+        server = make_server(llm, args.model, port=args.port, kb=kb, ui=True)
+    except OSError as exc:
+        print(f"Cannot use port {args.port} ({exc}). Try --port 8001.", file=sys.stderr)
+        return 2
+    url = f"http://127.0.0.1:{server.server_port}/"
+    mode = "demo mode, no AI model" if args.demo else f"model {args.model}"
+    print(f"Chat is open at {url} ({mode}). Ctrl+C to stop.")
+    if not args.no_browser:
+        webbrowser.open(url)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if args.command == "ingest":
@@ -117,6 +149,8 @@ def main(argv: list[str] | None = None) -> int:
     kb = _open_kb(args)
     if kb is None:
         return 2
+    if args.command == "ui":
+        return cmd_ui(args, kb)
     llm = BudgetedLLM(AnthropicLLM(), Budget(args.max_calls))
     if args.command == "chat":
         try:
