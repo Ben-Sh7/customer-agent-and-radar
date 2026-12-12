@@ -9,6 +9,12 @@ import threading
 from pathlib import Path
 from typing import Protocol
 
+# Current models think before answering and thinking counts against this cap, so it must be
+# generous. It is only a ceiling: cost follows the tokens actually produced.
+MAX_OUTPUT_TOKENS = 16_000
+REFUSAL_MARKER = "[the model refused to answer]"
+TRUNCATED_MARKER = "[answer cut off at the length limit]"
+
 
 class ModelClient(Protocol):
     name: str
@@ -63,8 +69,8 @@ class AnthropicClient:
     def __init__(
         self,
         model: str,
-        max_tokens: int = 1024,
-        timeout: float = 60.0,
+        max_tokens: int = MAX_OUTPUT_TOKENS,
+        timeout: float = 120.0,
         max_retries: int = 3,
     ) -> None:
         try:
@@ -82,7 +88,13 @@ class AnthropicClient:
             system=system,
             messages=[{"role": "user", "content": user}],
         )
-        return "".join(block.text for block in response.content if block.type == "text")
+        text = "".join(block.text for block in response.content if block.type == "text")
+        # A refusal or a cut-off answer is a behavior change: make it visible to the comparison.
+        if response.stop_reason == "refusal":
+            return f"{text}\n{REFUSAL_MARKER}".strip()
+        if response.stop_reason == "max_tokens":
+            return f"{text}\n{TRUNCATED_MARKER}".strip()
+        return text
 
 
 class BudgetExceeded(RuntimeError):
