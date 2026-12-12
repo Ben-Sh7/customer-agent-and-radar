@@ -39,7 +39,7 @@ Source of truth for what protects the bot and the agent workflow. See `.claude/r
 - Conversations live in memory only and are lost when the server restarts.
 - The Anthropic SDK path is tested against a local fake of the Messages API, not the real service.
 - Staying in scope (refusing questions about other companies or topics) is a prompt rule only. Retrieval can still return a look-alike article, and it has not been tested with a real model.
-- CI (`.github/workflows/ci.yml`, read-only token) has not run yet: it starts only once the repository is on GitHub. Actions are pinned by major version tag, not by commit hash, and pinned dependencies are not hash-locked or scanned for vulnerabilities.
+- CI (`.github/workflows/ci.yml` at the repository root, read-only token) runs lint and tests on every push; it first passed on 2026-12-12. Actions are pinned by major version tag, not by commit hash, and pinned dependencies are not hash-locked or scanned for vulnerabilities.
 - The bot version fingerprint covers this package's code and the indexed text, not library versions.
 - **No real authentication.** The customer's identity is "whoever types a matching email". Acceptable for a fake registry and a demo; a real system needs authenticated sessions.
 - **Retrieval quality is only lightly measured** (15 of 18 top results, 18 of 18 in the top three, on 421 chunks). The relevance threshold (0.62) lets through a look-alike off-topic question (bank password). See `.doc/RAG.md`.
